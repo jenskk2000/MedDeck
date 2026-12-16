@@ -4,6 +4,8 @@
 DA = {
     "": "",
     "%@ in %lld days": "%1$@ om %2$lld dage",
+    "%@ in 1 day": "%@ om 1 dag",
+    "1 day": "1 dag",
     "%@ is today": "%@ er i dag",
     "%@ mcp": "%@ mcp",
     "%@ · %@": "%1$@ · %2$@",
