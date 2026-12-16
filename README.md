@@ -6,6 +6,7 @@
 
 A native Mac app that opens your existing Anki decks (AnKing included), schedules them with FSRS,
 and builds the add-ons and study habits med students rely on straight into the app.
+Made in Aarhus: the interface is in **Danish or English**, and it knows the medical degree at Aarhus University.
 
 [**Download for macOS**](https://github.com/jenskk2000/MedDeck/releases/latest) · macOS 14 Sonoma or later · Apple silicon and Intel
 
@@ -28,6 +29,9 @@ the proven med-school habits the default instead of something you have to config
 | Fix cards you keep failing | The **leech inbox** collects them so you rewrite, split or park them. |
 | Learn from lectures | Read lecture PDFs, highlight, take notes per slide, and make cards in one click. |
 | See your consistency | A built-in **review heatmap**, streak, true retention and mastery per tag. |
+| Prepare for an exam | **Exam mode** raises retention for the exam's cards two weeks out and never schedules past the exam day. |
+| Update AnKing to a new version | **Safe update** shows a diff first and keeps your notes, edits, tags, suspensions and history. |
+| Turn Q-bank misses into reviews | Paste the ids of **missed questions** to unlock and tag the matching cards. |
 | Let your AI help | A built-in **MCP server** so Claude and other agents can search, add and edit cards. |
 
 ## Features
@@ -50,6 +54,21 @@ the proven med-school habits the default instead of something you have to config
 - **Leech inbox.** Cards forgotten 8+ times go to an inbox instead of being silently suspended: rewrite, keep or suspend.
 - **Card quality hints.** While you write a card, MedDeck warns about long answers, list clozes, missing context and duplicates (the minimum information principle).
 - **Snapshots** before every import or bulk unlock, kept for 30 days.
+
+### Exams (eksamenstilstand)
+- **Plan your exams** with date, format (skriftlig, MCQ, mundtlig, OSCE, praktisk, opgave) and the tags or decks they cover.
+- **Exam mode** starts 14 days before (adjustable). The exam's cards aim for a higher retention (92–94% by format), and each review halves the time left to the exam, so cards come back a few times instead of piling up on the last evening. After the exam, scheduling goes back to normal.
+- **Readiness**: expected recall on exam morning, plus how many cards are still unseen or suspended, with a one-click unlock.
+- **Aarhus University built in**: pick your semester (bachelor 1–6, kandidat 1–6) and MedDeck adds each course as an exam with a tag like `AU::B2::Funktionel_anatomi_og_histologi`, and a deck if you want one.
+- A study tip for each exam format on the exam card.
+
+### Shared decks without losing your work
+- **Safe update** of a premade deck (e.g. a new AnKing version): choose *New version of a deck I already have* when importing. You see what changes before anything is written. Content fields are updated and new notes and cards added (suspended), but personal fields (Personal Notes, Lecture Notes, Missed Questions…), notes you edited yourself, your own tags, suspended cards, flags and review history are never touched. A snapshot is saved first.
+- **Missed questions** (⇧⌘M): paste the question ids you got wrong in UWorld, AMBOSS or another Q-bank. Cards tagged with those ids are unlocked and tagged `#missed::<date>`.
+- **Slow cards**: a card that takes over 20 seconds on each of its last three reviews goes to the leech inbox, because it probably asks too much at once.
+
+### Dansk
+- The whole interface is translated to Danish. MedDeck follows your Mac's language, or pick Dansk/English in Settings.
 
 ### Lecture PDFs
 - Open a lecture PDF, **highlight** text, and keep **notes for each slide**.
@@ -135,7 +154,12 @@ Or in a JSON config:
 | `add_note` | Add a basic or cloze card with tags, deck and source |
 | `update_note` | Edit fields or tags |
 | `unlock_cards` | Unsuspend cards for a tag or deck (dry run by default) |
-| `leeches` | Cards in the leech inbox |
+| `leeches` | Cards in the leech inbox (frequent lapses and slow cards) |
+| `list_exams` | Exams with readiness and whether exam mode is on |
+| `add_exam` | Plan an exam; `au_course` fills in an Aarhus University course |
+| `au_curriculum` | AU medicine semesters and courses with suggested tags |
+| `missed_questions` | Unlock and tag cards for missed Q-bank question ids (dry run by default) |
+| `update_apkg` | Safe update of a shared deck; returns the diff (dry run by default) |
 | `import_apkg` | Import an `.apkg` from a path |
 
 ### Command line
@@ -146,7 +170,11 @@ $MEDDECK tools                                    # list tools
 $MEDDECK tool study_overview                      # JSON out
 $MEDDECK tool add_note '{"type":"cloze","text":"{{c1::Adrenaline}} 0.5 mg IM is first-line for anaphylaxis","tags":["Emergency"]}'
 $MEDDECK import ~/Downloads/AnKing.apkg --premade
+$MEDDECK tool add_exam '{"au_course":"Medicinsk fysiologi","date":"2027-01-18","format":"written"}'
+$MEDDECK tool update_apkg '{"path":"~/Downloads/AnKing_v13.apkg"}'   # shows the diff; add "dry_run":false to apply
 ```
+
+Add `--library <folder>` to any command to use another library.
 
 Everything is stored in a plain SQLite database at `~/Library/Application Support/MedDeck/library.sqlite`, so scripts can read it directly too.
 
@@ -160,15 +188,17 @@ cd MedDeck
 swift test                 # core tests
 swift run MedDeck          # run the app
 ./scripts/build-app.sh     # build dist/MedDeck.app and a zip
+./scripts/make-strings.py  # regenerate the Danish strings, lists untranslated text
 ```
+
+Danish translations live in `scripts/da.py`. Write interface text as string literals in `Text`, `Button`, `Label` etc. (or `String(localized:)`) so it can be translated.
 
 The code is split into `MedDeckCore` (scheduling, import, storage, rendering, agent API; no UI) and `MedDeck` (the SwiftUI app).
 
 ## Roadmap
 
-- Exam-date mode: raise retention for an exam's tags and cap intervals before the exam
-- Safe re-import of updated premade decks that keeps your notes, tags and history
-- Q-bank link: paste missed UWorld/AMBOSS question IDs to unlock matching cards
+- Exam formats and dates filled in per AU course from the course catalogue
+- Danish premade decks: a starter deck per AU semester
 - FSRS parameter optimization from your own review history, per preset
 - Sync between devices and an iPhone app
 

@@ -306,7 +306,8 @@ struct ExamBanner: View {
     @State private var readiness: ExamReadiness?
 
     var body: some View {
-        Group {
+        // A VStack (not Group) so the .task below runs even before an exam is loaded.
+        VStack(spacing: 0) {
             if let exam {
                 HStack(spacing: 14) {
                     Image(systemName: exam.isActive(at: .now) ? "flame.fill" : "calendar").font(.title2)

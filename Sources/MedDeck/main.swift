@@ -6,13 +6,18 @@ import MedDeckCore
 //   MedDeck tool <name> ['<json>']   call one agent tool and print JSON
 //   MedDeck tools                    list agent tools
 //   MedDeck import <file.apkg> [--premade]
-let args = Array(CommandLine.arguments.dropFirst())
+var args = Array(CommandLine.arguments.dropFirst())
+// `--library <dir>` may come anywhere, including before the command.
+var libraryDir: URL?
+if let i = args.firstIndex(of: "--library"), i + 1 < args.count {
+    libraryDir = URL(fileURLWithPath: (args[i + 1] as NSString).expandingTildeInPath)
+    args.removeSubrange(i...(i + 1))
+}
 let cliCommands: Set<String> = ["mcp", "tool", "tools", "import", "--help", "help"]
 
 if let cmd = args.first, cliCommands.contains(cmd) {
     do {
-        var dir = Library.defaultDirectory()
-        if let i = args.firstIndex(of: "--library"), i + 1 < args.count { dir = URL(fileURLWithPath: args[i + 1]) }
+        let dir = libraryDir ?? Library.defaultDirectory()
         let library = try Library(directory: dir)
         let api = AgentAPI(library: library)
         switch cmd {
@@ -50,4 +55,5 @@ if let cmd = args.first, cliCommands.contains(cmd) {
     }
 }
 
+if let d = libraryDir { setenv("MEDDECK_LIBRARY", d.path, 1) }
 MedDeckApp.main()
