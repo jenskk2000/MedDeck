@@ -52,6 +52,9 @@ public struct CardSchedule: Sendable, Equatable {
 public struct Scheduler: Sendable {
     public var fsrs: FSRS
     public var settings: SchedulingSettings
+    /// Exam mode: no review interval may jump past this date. Each review halves the time left, so cards
+    /// come back a few times before the exam instead of piling up on the evening before.
+    public var examDate: Date?
 
     public init(settings: SchedulingSettings = SchedulingSettings(), weights: [Double] = FSRS.defaultWeights) {
         self.settings = settings
@@ -88,7 +91,7 @@ public struct Scheduler: Sendable {
         func graduate(days: Double) {
             c.state = .review
             c.step = 0
-            c.due = now.addingTimeInterval(days * 86400)
+            c.due = now.addingTimeInterval(capped(days, now: now) * 86400)
         }
 
         func stepped(_ steps: [TimeInterval], learningState: CardState) {
@@ -145,6 +148,14 @@ public struct Scheduler: Sendable {
             }
         }
         return c
+    }
+
+    /// Applies the exam-date cap to a review interval.
+    public func capped(_ days: Double, now: Date) -> Double {
+        guard let exam = examDate else { return days }
+        let daysLeft = exam.timeIntervalSince(now) / 86400
+        guard daysLeft >= 1, days > daysLeft else { return days }
+        return min(days, max(1, (daysLeft / 2).rounded(.down)))
     }
 
     /// How long until the card is shown again for each rating (for button labels).

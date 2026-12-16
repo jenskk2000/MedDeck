@@ -133,7 +133,7 @@ struct StudyView: View {
         card = next
         showingAnswer = false
         shownAt = Date()
-        previews = lib.scheduler.preview(next.schedule, now: Date())
+        previews = lib.scheduler(forCard: next.id).preview(next.schedule, now: Date())
         rerender()
     }
 
@@ -166,7 +166,7 @@ struct StudyView: View {
         finished = false
         card = prev
         showingAnswer = false
-        previews = model.library.scheduler.preview(prev.schedule, now: Date())
+        previews = model.library.scheduler(forCard: prev.id).preview(prev.schedule, now: Date())
         counts = (try? model.library.counts(scope: scope)) ?? counts
         rerender()
     }

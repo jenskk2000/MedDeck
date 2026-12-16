@@ -45,6 +45,7 @@ public enum StudyScope: Hashable, Sendable {
     case all
     case decks(Set<Int64>)
     case tag(String)
+    case exam(Int64)
 }
 
 public struct DayActivity: Sendable, Equatable {
@@ -115,6 +116,19 @@ public final class Library: @unchecked Sendable {
         INSERT OR IGNORE INTO decks (id, name) VALUES (1, 'Default');
         """)
         try installBuiltInNoteTypes()
+        try migrateExams()
+        try migrateNotesSource()
+    }
+
+    func columnExists(_ table: String, _ column: String) throws -> Bool {
+        try db.query("PRAGMA table_info(\(table))") { $0.string(1) }.contains(column)
+    }
+
+    /// `source_mtime`: when the note last came from a shared deck. A note whose `mtime` differs was edited by you.
+    func migrateNotesSource() throws {
+        if try !columnExists("notes", "source_mtime") {
+            try db.exec("ALTER TABLE notes ADD COLUMN source_mtime REAL; UPDATE notes SET source_mtime = mtime;")
+        }
     }
 
     // MARK: - Built-in note types
@@ -232,6 +246,9 @@ public final class Library: @unchecked Sendable {
             return ("c.deck_id IN (\(ids.map(String.init).joined(separator: ",")))", [])
         case .tag(let tag):
             return ("(instr(n.tags, ?) > 0 OR instr(n.tags, ?) > 0)", [" \(tag) ", " \(tag)::"])
+        case .exam(let id):
+            guard let exam = try? self.exam(id: id), let c = try? examCondition(exam) else { return ("0", []) }
+            return c
         }
     }
 
@@ -314,7 +331,7 @@ public final class Library: @unchecked Sendable {
 
     @discardableResult
     public func answer(_ card: StudyCard, rating: Rating, now: Date = Date(), duration: TimeInterval = 0) throws -> StudyCard {
-        let next = scheduler.schedule(card.schedule, rating: rating, now: now)
+        let next = scheduler(forCard: card.id, now: now).schedule(card.schedule, rating: rating, now: now)
         var updated = card
         updated.schedule = next
         try db.transaction {

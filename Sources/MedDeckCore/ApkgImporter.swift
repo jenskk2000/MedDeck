@@ -217,13 +217,13 @@ public final class ApkgImporter {
         let total = try src.scalarInt("SELECT COUNT(*) FROM notes")
         let basePosition = try db.scalarInt("SELECT COALESCE(MAX(new_position), 0) FROM cards")
         try db.transaction {
-            let insNote = try db.prepare("INSERT OR IGNORE INTO notes (id, guid, notetype_id, fields, tags, mtime) VALUES (?,?,?,?,?,?)")
+            let insNote = try db.prepare("INSERT OR IGNORE INTO notes (id, guid, notetype_id, fields, tags, mtime, source_mtime) VALUES (?,?,?,?,?,?,?)")
             let notes = try src.prepare("SELECT id, guid, mid, mod, tags, flds FROM notes")
             var n = 0
             var importedNotes = Set<Int64>()
             while try notes.step() {
                 let tags = notes.string(4).split(separator: " ").map(String.init)
-                try insNote.bind([notes.int(0), notes.string(1), notes.int(2), notes.string(5), Library.tagString(tags), notes.double(3)])
+                try insNote.bind([notes.int(0), notes.string(1), notes.int(2), notes.string(5), Library.tagString(tags), notes.double(3), notes.double(3)])
                 while try insNote.step() {}
                 if db.changes > 0 { result.notes += 1; importedNotes.insert(notes.int(0)) }
                 n += 1

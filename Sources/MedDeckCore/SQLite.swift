@@ -144,6 +144,9 @@ public final class Statement {
         }
     }
 
+    /// Ends the current query so the statement can be reused or its read lock released.
+    public func reset() throws { sqlite3_reset(stmt) }
+
     /// Returns true when a row is available.
     public func step() throws -> Bool {
         let rc = sqlite3_step(stmt)
