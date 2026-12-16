@@ -89,7 +89,10 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
         }
+        .tint(Theme.accent)
+        .groupBoxStyle(MDGroupBoxStyle())
         .onChange(of: model.selection) { _, _ in model.studyScope = nil }
         .fileImporter(isPresented: $model.showImporter,
                       allowedContentTypes: [UTType(filenameExtension: "apkg") ?? .data, UTType(filenameExtension: "colpkg") ?? .data]) { result in
@@ -107,19 +110,19 @@ struct RootView: View {
         .sheet(item: $model.composer) { req in CardComposer(request: req).environmentObject(model) }
         .sheet(item: $model.occlusion) { req in OcclusionEditor(request: req).environmentObject(model) }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 8) {
+            VStack(spacing: Space.s) {
                 if let status = model.importStatus {
-                    HStack(spacing: 10) { ProgressView().controlSize(.small); Text(status) }
-                        .padding(.horizontal, 16).padding(.vertical, 10)
+                    HStack(spacing: Space.s) { ProgressView().controlSize(.small); Text(status) }
+                        .padding(.horizontal, Space.l).padding(.vertical, Space.s)
                         .background(.regularMaterial, in: Capsule())
                 }
                 if let toast = model.toast {
-                    Text(toast).padding(.horizontal, 16).padding(.vertical, 10)
+                    Text(toast).padding(.horizontal, Space.l).padding(.vertical, Space.s)
                         .background(.regularMaterial, in: Capsule())
                         .task { try? await Task.sleep(for: .seconds(5)); model.toast = nil }
                 }
             }
-            .padding(.bottom, 18)
+            .padding(.bottom, Space.l)
         }
         .alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") { model.errorMessage = nil }
