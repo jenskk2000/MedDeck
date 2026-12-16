@@ -27,6 +27,20 @@ public struct LeechCard: Identifiable, Sendable {
     public let noteID: Int64
     public let lapses: Int
     public let preview: String
+    /// Average seconds over the last three reviews when the card is in the inbox for being slow.
+    public var slowSeconds: Double? = nil
+}
+
+public struct MissedQuestionsResult: Sendable, Equatable {
+    /// Question ids that matched at least one card's tag.
+    public var matchedIDs: [String] = []
+    public var unmatchedIDs: [String] = []
+    public var notes = 0
+    public var cards = 0
+    /// Cards that were suspended and are now unlocked.
+    public var unlocked = 0
+    /// The tag added to the matched notes, e.g. "#missed::2026-12-16".
+    public var tag = ""
 }
 
 extension Library {
@@ -80,7 +94,69 @@ extension Library {
 
     // MARK: Leech inbox (tip #4)
 
+    /// Cards forgotten many times, plus cards that took over 20 seconds on each of the last three reviews.
     public func leeches() throws -> [LeechCard] {
+        let lapsing = try lapseLeeches()
+        let ids = Set(lapsing.map(\.id))
+        return lapsing + (try slowCards()).filter { !ids.contains($0.id) }
+    }
+
+    public static let slowCardSeconds: Double = 20
+
+    /// "Slow card" flag: more than 20 s on each of the last three reviews usually means the card asks too much.
+    public func slowCards() throws -> [LeechCard] {
+        try db.query("""
+            SELECT c.id, c.note_id, c.lapses, n.fields, s.avg FROM cards c JOIN notes n ON n.id = c.note_id JOIN (
+                SELECT card_id, AVG(duration) AS avg FROM (
+                    SELECT card_id, duration, ROW_NUMBER() OVER (PARTITION BY card_id ORDER BY time DESC) AS rn FROM revlog)
+                WHERE rn <= 3 GROUP BY card_id HAVING COUNT(*) = 3 AND MIN(duration) > ?) s ON s.card_id = c.id
+            WHERE c.suspended=0 AND c.leech_ok=0 ORDER BY s.avg DESC
+            """, [Self.slowCardSeconds]) { s in
+            let text = stripHTML(s.string(3).replacingOccurrences(of: "\u{1f}", with: " · "))
+            return LeechCard(id: s.int(0), noteID: s.int(1), lapses: Int(s.int(2)), preview: String(text.prefix(160)), slowSeconds: s.double(4))
+        }
+    }
+
+    /// Q-bank workflow: paste the ids of questions you got wrong (UWorld, AMBOSS, ...). Cards whose tags end in one
+    /// of those ids (as AnKing's "#AK_Step1_v12::#UWorld::Step::12345") are unlocked and tagged "#missed::<date>".
+    public func markMissedQuestions(_ input: String, apply: Bool = true, now: Date = Date()) throws -> MissedQuestionsResult {
+        let ids = input.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        var result = MissedQuestionsResult(tag: "#missed::" + f.string(from: now))
+        guard !ids.isEmpty else { return result }
+        let wanted = Set(ids)
+        var tagsByID: [String: [String]] = [:]
+        for tag in try allTags() {
+            if let last = tag.components(separatedBy: "::").last, wanted.contains(last) { tagsByID[last, default: []].append(tag) }
+        }
+        result.matchedIDs = ids.filter { tagsByID[$0] != nil }
+        result.unmatchedIDs = ids.filter { tagsByID[$0] == nil }
+        let tags = tagsByID.values.flatMap { $0 }
+        guard !tags.isEmpty else { return result }
+        let cond = tags.map { _ in "instr(n.tags, ?) > 0" }.joined(separator: " OR ")
+        let args: [Any?] = tags.map { " \($0) " }
+        let noteIDs = try db.query("SELECT n.id FROM notes n WHERE \(cond)", args) { $0.int(0) }
+        result.notes = noteIDs.count
+        guard !noteIDs.isEmpty else { return result }
+        let list = noteIDs.map(String.init).joined(separator: ",")
+        result.cards = Int(try db.scalarInt("SELECT COUNT(*) FROM cards WHERE note_id IN (\(list))"))
+        result.unlocked = Int(try db.scalarInt("SELECT COUNT(*) FROM cards WHERE suspended=1 AND note_id IN (\(list))"))
+        guard apply else { return result }
+        try snapshot(reason: "missed-questions")
+        try db.transaction {
+            try db.run("UPDATE cards SET suspended=0 WHERE note_id IN (\(list))")
+            for id in noteIDs {
+                let current = try db.query("SELECT tags FROM notes WHERE id=?", [id]) { $0.string(0) }.first ?? " "
+                if !current.contains(" \(result.tag) ") {
+                    try db.run("UPDATE notes SET tags=? WHERE id=?", [current + result.tag + " ", id])
+                }
+            }
+        }
+        return result
+    }
+
+    func lapseLeeches() throws -> [LeechCard] {
         try db.query("""
             SELECT c.id, c.note_id, c.lapses, n.fields FROM cards c JOIN notes n ON n.id = c.note_id
             WHERE c.suspended=0 AND c.leech_ok=0 AND c.lapses >= ? ORDER BY c.lapses DESC

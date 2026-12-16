@@ -137,3 +137,39 @@ final class ExamTests: XCTestCase {
         XCTAssertEqual(anatomy?.tag, "AU::B2::Funktionel_anatomi_og_histologi")
     }
 }
+
+final class StudyToolTests: XCTestCase {
+    func testMissedQuestionsAndSlowCards() throws {
+        let lib = try Library(directory: FileManager.default.temporaryDirectory.appendingPathComponent("miss-\(UUID().uuidString)"))
+        let a = try lib.addNote(noteTypeID: Library.basicNoteTypeID, fields: ["Q1", "A1", "", ""], tags: ["#AK_Step1_v12::#UWorld::Step::12345"])
+        _ = try lib.addNote(noteTypeID: Library.basicNoteTypeID, fields: ["Q2", "A2", "", ""], tags: ["#AK_Step1_v12::#UWorld::Step::999"])
+        try lib.suspendAll(scope: .all)
+        let dry = try lib.markMissedQuestions("12345, 777", apply: false)
+        XCTAssertEqual(dry.matchedIDs, ["12345"])
+        XCTAssertEqual(dry.unmatchedIDs, ["777"])
+        XCTAssertEqual(dry.unlocked, 1)
+        XCTAssertEqual(try lib.suspendedCount(scope: .all), 2)
+        let r = try lib.markMissedQuestions("12345 777")
+        XCTAssertEqual(r.unlocked, 1)
+        XCTAssertEqual(try lib.suspendedCount(scope: .all), 1)
+        XCTAssertTrue(try XCTUnwrap(lib.noteContent(noteID: a)).tags.contains(r.tag))
+
+        // Slow card: three reviews over 20 s each.
+        var card = try XCTUnwrap(lib.nextCard(scope: .all))
+        let t0 = Date().addingTimeInterval(-10 * 86400)
+        for i in 0..<3 { card = try lib.answer(card, rating: .good, now: t0.addingTimeInterval(Double(i) * 86400), duration: 25) }
+        let slow = try lib.slowCards()
+        XCTAssertEqual(slow.map(\.id), [card.id])
+        XCTAssertEqual(slow.first?.slowSeconds ?? 0, 25, accuracy: 0.01)
+        XCTAssertEqual(try lib.leeches().count, 1)
+    }
+
+    func testAgentExamTools() throws {
+        let api = AgentAPI(library: try Library(directory: FileManager.default.temporaryDirectory.appendingPathComponent("ag-\(UUID().uuidString)")))
+        let out = try api.call("add_exam", ["date": "2027-01-20", "au_course": "anatomi", "format": "oral"]) as? [String: Any]
+        XCTAssertNotNil(out?["exam_id"])
+        let list = try XCTUnwrap(api.call("list_exams", [:]) as? [[String: Any]])
+        XCTAssertEqual(list.first?["name"] as? String, "Funktionel anatomi og histologi")
+        XCTAssertEqual(list.first?["tags"] as? [String], ["AU::B2::Funktionel_anatomi_og_histologi"])
+    }
+}

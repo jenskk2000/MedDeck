@@ -41,7 +41,24 @@ public final class AgentAPI: @unchecked Sendable {
         AgentTool(name: "unlock_cards",
                   description: "Unsuspend premade cards for a tag or deck (lecture sync). With dry_run (default true) it only counts them.",
                   schema: obj(["tag": ["type": "string"], "deck": ["type": "string"], "dry_run": ["type": "boolean"]])),
-        AgentTool(name: "leeches", description: "Cards forgotten 8+ times that need rewriting (the leech inbox).", schema: obj([:])),
+        AgentTool(name: "leeches", description: "The leech inbox: cards forgotten 8+ times, and slow cards (over 20 s on each of the last 3 reviews), that need rewriting.", schema: obj([:])),
+        AgentTool(name: "list_exams",
+                  description: "Planned exams with date, format, linked tags/decks, whether exam mode is active, and readiness (predicted recall on exam morning, cards still suspended or unseen).",
+                  schema: obj([:])),
+        AgentTool(name: "add_exam",
+                  description: "Plan an exam. From ramp_days (default 14) before the date, its cards aim for a higher retention and intervals never jump past the exam. format: written, mcq, oral, osce, practical, assignment. date as YYYY-MM-DD. Link cards with tags and/or decks. au_course takes an Aarhus University course name and fills in its tag.",
+                  schema: obj(["name": ["type": "string"], "date": ["type": "string"], "format": ["type": "string"],
+                               "tags": ["type": "array", "items": ["type": "string"]], "decks": ["type": "array", "items": ["type": "string"]],
+                               "au_course": ["type": "string"], "retention": ["type": "number"], "ramp_days": ["type": "integer"]],
+                              required: ["date"])),
+        AgentTool(name: "au_curriculum", description: "Aarhus University medicine: semesters and courses (bachelor B1-B6, kandidat K1-K6) with suggested tags and decks.",
+                  schema: obj([:])),
+        AgentTool(name: "missed_questions",
+                  description: "Q-bank workflow: give the ids of questions answered wrong. Cards tagged with those ids are unlocked and tagged #missed::<date>. dry_run (default true) only counts.",
+                  schema: obj(["ids": ["type": "string"], "dry_run": ["type": "boolean"]], required: ["ids"])),
+        AgentTool(name: "update_apkg",
+                  description: "Safely update a shared deck (e.g. a new AnKing version) from a local .apkg: changes upstream content and adds new notes/cards, but never touches personal fields, notes the user edited, the user's tags, suspension or review history. dry_run (default true) returns the diff only.",
+                  schema: obj(["path": ["type": "string"], "dry_run": ["type": "boolean"], "premade": ["type": "boolean"]], required: ["path"])),
         AgentTool(name: "import_apkg",
                   description: "Import an Anki .apkg file from a local path. premade=true imports it suspended (for AnKing-style decks).",
                   schema: obj(["path": ["type": "string"], "premade": ["type": "boolean"]], required: ["path"])),
@@ -70,7 +87,8 @@ public final class AgentAPI: @unchecked Sendable {
                     "minutes_needed_today": Int(w.reviewMinutesToday.rounded()), "budget_minutes": w.budgetMinutes,
                     "in_backlog": w.inBacklog, "overdue": w.overdue, "backlog_days_to_clear": w.backlogDaysToClear,
                     "streak_days": try lib.streak(), "true_retention_7d": week.rate as Any,
-                    "leeches": try lib.leeches().count] as [String: Any]
+                    "leeches": try lib.leeches().count,
+                    "active_exams": try lib.activeExams().map { ["name": $0.name, "days_left": $0.daysLeft(from: Date())] as [String: Any] }] as [String: Any]
         case "list_decks":
             return try lib.decks().map { d -> [String: Any] in
                 let c = try lib.counts(scope: .decks(try lib.deckFamily(d.id)))
@@ -120,7 +138,54 @@ public final class AgentAPI: @unchecked Sendable {
             let n = dry ? try lib.suspendedCount(scope: scope) : try lib.unlock(scope: scope)
             return [dry ? "would_unlock" : "unlocked": n]
         case "leeches":
-            return try lib.leeches().map { ["card_id": $0.id, "note_id": $0.noteID, "lapses": $0.lapses, "preview": $0.preview] as [String: Any] }
+            return try lib.leeches().map { ["card_id": $0.id, "note_id": $0.noteID, "lapses": $0.lapses, "preview": $0.preview, "slow_seconds": $0.slowSeconds as Any] as [String: Any] }
+        case "list_exams":
+            let now = Date()
+            return try lib.exams().map { e -> [String: Any] in
+                let r = try lib.examReadiness(e)
+                return ["id": e.id, "name": e.name, "date": Self.day.string(from: e.date), "format": e.format.rawValue,
+                        "tags": e.tags, "deck_ids": e.deckIDs, "retention": e.retention, "ramp_days": e.rampDays,
+                        "days_left": e.daysLeft(from: now), "exam_mode_active": e.isActive(at: now),
+                        "cards": r.totalCards, "suspended": r.suspendedCards, "unseen": r.unseenCards, "studied": r.studiedCards,
+                        "predicted_recall_studied": r.predictedRecallStudied as Any, "predicted_recall_all": r.predictedRecallAll as Any]
+            }
+        case "add_exam":
+            guard let ds = args["date"] as? String, let date = Self.day.date(from: ds) else { throw APIError.missing("date (YYYY-MM-DD)") }
+            var tags = args["tags"] as? [String] ?? []
+            var name = args["name"] as? String ?? ""
+            if let c = args["au_course"] as? String {
+                guard let course = AUCurriculum.courses.first(where: { $0.name.localizedCaseInsensitiveCompare(c) == .orderedSame })
+                        ?? AUCurriculum.courses.first(where: { $0.name.localizedCaseInsensitiveContains(c) }) else { throw APIError.notFound("AU course \(c)") }
+                tags.append(course.tag)
+                if name.isEmpty { name = course.name }
+            }
+            var deckIDs: [Int64] = []
+            for d in args["decks"] as? [String] ?? [] {
+                guard let deck = try lib.decks().first(where: { $0.name == d }) else { throw APIError.notFound("deck \(d)") }
+                deckIDs.append(deck.id)
+            }
+            let format = ExamFormat(rawValue: args["format"] as? String ?? "") ?? .written
+            let exam = Exam(name: name.isEmpty ? "Exam" : name, date: date, format: format, tags: tags, deckIDs: deckIDs,
+                            retention: (args["retention"] as? NSNumber)?.doubleValue, rampDays: (args["ramp_days"] as? Int) ?? 14)
+            return ["exam_id": try lib.saveExam(exam)]
+        case "au_curriculum":
+            return AUCurriculum.semesters.map { s -> [String: Any] in
+                ["semester": s.id, "title": s.title,
+                 "courses": s.courses.map { ["name": $0.name, "ects": $0.ects, "tag": $0.tag, "deck": $0.deckName] as [String: Any] }]
+            }
+        case "missed_questions":
+            guard let ids = args["ids"] as? String ?? (args["ids"] as? [Any])?.map({ "\($0)" }).joined(separator: " ") else { throw APIError.missing("ids") }
+            let r = try lib.markMissedQuestions(ids, apply: !(args["dry_run"] as? Bool ?? true))
+            return ["matched_ids": r.matchedIDs, "unmatched_ids": r.unmatchedIDs, "notes": r.notes, "cards": r.cards,
+                    "suspended_cards_unlocked": r.unlocked, "tag": r.tag]
+        case "update_apkg":
+            guard let path = args["path"] as? String else { throw APIError.missing("path") }
+            let dry = args["dry_run"] as? Bool ?? true
+            let r = try ApkgImporter(library: lib).updatePackage(at: URL(fileURLWithPath: (path as NSString).expandingTildeInPath),
+                                                                 apply: !dry, premade: args["premade"] as? Bool ?? true)
+            return ["applied": r.applied, "new_notes": r.newNotes, "updated_notes": r.updatedNotes, "unchanged_notes": r.unchangedNotes,
+                    "kept_your_edits": r.keptLocalEdits, "new_cards": r.newCards, "protected_fields": r.protectedFields,
+                    "sample_changes": r.samples.prefix(10).map { ["note_id": $0.noteID, "field": $0.field, "before": $0.before, "after": $0.after] as [String: Any] }]
         case "import_apkg":
             guard let path = args["path"] as? String else { throw APIError.missing("path") }
             let r = try ApkgImporter(library: lib).importPackage(at: URL(fileURLWithPath: (path as NSString).expandingTildeInPath),
@@ -130,6 +195,13 @@ public final class AgentAPI: @unchecked Sendable {
             throw APIError.unknownTool(name)
         }
     }
+
+    static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
 
     static func int(_ v: Any?) -> Int64? {
         if let i = v as? Int { return Int64(i) }
@@ -153,7 +225,7 @@ public final class AgentAPI: @unchecked Sendable {
         case "initialize":
             result = ["protocolVersion": (msg["params"] as? [String: Any])?["protocolVersion"] as? String ?? "2025-06-18",
                       "capabilities": ["tools": [String: Any]()],
-                      "serverInfo": ["name": "meddeck", "version": "0.1.0"],
+                      "serverInfo": ["name": "meddeck", "version": "0.2.0"],
                       "instructions": "MedDeck is a spaced-repetition app for medical students. Use study_overview first. Never unlock cards or edit notes the user did not ask for."]
         case "ping":
             result = [String: Any]()
