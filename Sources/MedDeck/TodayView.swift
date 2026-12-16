@@ -11,17 +11,15 @@ struct TodayView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                HStack(alignment: .lastTextBaseline) {
-                    ScreenTitle(title: LocalizedStringKey(greeting),
-                                eyebrow: LocalizedStringKey(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))))
-                    Spacer()
-                    HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.cards) {
+                ScreenTitle(title: LocalizedStringKey(greeting),
+                            eyebrow: LocalizedStringKey(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))) {
+                    HStack(spacing: Space.stack) {
                         if streak > 0 { Chip(text: "\(streak)-day streak", accent: true) }
                         if let w = workload { Chip(text: "Budget \(w.budgetMinutes) min") }
                     }
                 }
-                .padding(.bottom, Space.s)
+                .padding(.bottom, Space.section - Space.cards)
 
                 if let w = workload, w.inBacklog { BacklogBanner(workload: w) }
                 ExamBanner()
@@ -30,20 +28,22 @@ struct TodayView: View {
 
                 if let w = workload {
                     MDCard {
-                        VStack(alignment: .leading, spacing: Space.s) {
+                        VStack(alignment: .leading, spacing: Space.group) {
                             CardTitle(text: "Workload budget",
                                       trailing: "\(Int(w.reviewMinutesToday.rounded())) of \(w.budgetMinutes) min")
-                            ProgressBar(value: min(w.reviewMinutesToday / Double(max(w.budgetMinutes, 1)), 1),
-                                        tint: w.reviewMinutesToday > Double(w.budgetMinutes) ? Theme.warning : Theme.accent)
-                            Text(budgetExplanation(w)).font(.callout).foregroundStyle(Theme.muted)
+                            VStack(alignment: .leading, spacing: Space.stack) {
+                                ProgressBar(value: min(w.reviewMinutesToday / Double(max(w.budgetMinutes, 1)), 1),
+                                            tint: w.reviewMinutesToday > Double(w.budgetMinutes) ? Theme.warning : Theme.accent)
+                                Text(budgetExplanation(w)).font(.callout).foregroundStyle(Theme.muted)
+                            }
                         }
                     }
                 }
 
                 if leechCount > 0 {
                     Button { model.selection = .leeches } label: {
-                        MDCard(padding: Space.l) {
-                            HStack(spacing: Space.m) {
+                        MDCard(verticalPadding: Space.block) {
+                            HStack(spacing: Space.group) {
                                 Image(systemName: "tray").foregroundStyle(Theme.accent)
                                 VStack(alignment: .leading, spacing: Space.xxs) {
                                     Text("^[\(leechCount) card](inflect: true) keep slipping").font(.system(size: 13, weight: .semibold))
@@ -57,7 +57,7 @@ struct TodayView: View {
                 }
 
                 MDCard {
-                    VStack(alignment: .leading, spacing: Space.l) {
+                    VStack(alignment: .leading, spacing: Space.group) {
                         CardTitle(text: "Your year")
                         HeatmapView(activity: activity)
                     }
@@ -77,19 +77,18 @@ struct TodayView: View {
         let reviewMin = Int((Double(reviews) * secs / 60).rounded())
         let newMin = Int((Double(counts.new) * secs * 2 / 60).rounded())
         return MDCard(highlighted: counts.totalDue > 0) {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.xs) {
+            VStack(alignment: .leading, spacing: Space.block) {
+                VStack(alignment: .leading, spacing: Space.pair) {
                     Text("Today's session").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                     Text(counts.totalDue == 0 ? "All caught up" : sessionHeadline(reviews: reviews))
-                        .font(.system(size: 30, weight: .bold)).tracking(-0.5)
-                        .padding(.bottom, Space.xs)
+                        .font(.system(size: 26, weight: .bold)).tracking(-0.4)
                     Text(counts.totalDue == 0
                          ? String(localized: "Nothing is due. New cards unlock as your lectures are taught.")
                          : String(localized: "About \(max(reviewMin + newMin, 1)) minutes.") + (newFootnote.map { " \($0)." } ?? ""))
                         .font(.system(size: 14)).foregroundStyle(Theme.muted)
                 }
                 if counts.totalDue > 0 {
-                    VStack(alignment: .leading, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: Space.stack) {
                         GeometryReader { geo in
                             let total = max(Double(reviews + counts.new), 1)
                             HStack(spacing: Space.xs) {
@@ -100,14 +99,14 @@ struct TodayView: View {
                             }
                         }
                         .frame(height: Space.s)
-                        HStack(spacing: Space.l) {
+                        HStack(spacing: Space.block) {
                             Text("**\(reviews)** reviews · \(reviewMin) min")
                             Text("**\(counts.new)** new · \(newMin) min")
                         }
                         .font(.caption).foregroundStyle(Theme.muted)
                     }
                 }
-                HStack(spacing: Space.s) {
+                HStack(spacing: Space.group) {
                     Button { model.startStudy(.all) } label: { Text("Start studying") }
                         .buttonStyle(.pill)
                         .disabled(counts.totalDue == 0)
@@ -162,7 +161,7 @@ struct TodayView: View {
 struct BacklogBanner: View {
     let workload: Workload
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
+        HStack(alignment: .top, spacing: Space.group) {
             Image(systemName: "lifepreserver").font(.title2).foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text("Backlog mode is on").font(.headline)
@@ -170,7 +169,7 @@ struct BacklogBanner: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(Space.l)
+        .padding(Space.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
@@ -183,8 +182,8 @@ struct StatTile: View {
     var footnote: String? = nil
 
     var body: some View {
-        MDCard(padding: Space.l) {
-            VStack(alignment: .leading, spacing: Space.xs) {
+        MDCard {
+            VStack(alignment: .leading, spacing: Space.pair) {
                 Text("\(value)").font(.system(size: 30, weight: .bold)).tracking(-0.5).foregroundStyle(color).monospacedDigit()
                 Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Theme.muted)
                 if let footnote { Text(LocalizedStringKey(footnote)).font(.caption2).foregroundStyle(Theme.muted) }
@@ -212,6 +211,7 @@ struct ProgressBar: View {
 struct HeatmapView: View {
     let activity: [DayActivity]
     var weeks = 53
+    static let gap: CGFloat = 3
     @State private var hovered: (Date, Int)?
 
     var body: some View {
@@ -222,28 +222,31 @@ struct HeatmapView: View {
         let start = cal.date(byAdding: .day, value: -(weeks - 1) * 7 - weekday, to: today)!
         let maxCount = max(counts.values.max() ?? 1, 1)
 
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .top, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.group) {
+            // Cells size themselves to the card's width, so the year always fits the window
+            // instead of forcing the whole screen wider than the window.
+            HStack(alignment: .top, spacing: Self.gap) {
                 ForEach(0..<weeks, id: \.self) { w in
-                    VStack(spacing: 3) {
+                    VStack(spacing: Self.gap) {
                         ForEach(0..<7, id: \.self) { d in
                             let day = cal.date(byAdding: .day, value: w * 7 + d, to: start)!
                             let n = counts[day] ?? 0
                             RoundedRectangle(cornerRadius: 2.5)
                                 .fill(day > today ? Color.clear : color(n, max: maxCount))
-                                .frame(width: 11, height: 11)
+                                .aspectRatio(1, contentMode: .fit)
                                 .onHover { inside in hovered = inside ? (day, n) : nil }
                         }
                     }
+                    .frame(maxWidth: 14)
                 }
             }
-            HStack {
+            HStack(spacing: Space.xs) {
                 if let (day, n) = hovered {
                     Text("^[\(n) review](inflect: true) on \(day.formatted(date: .abbreviated, time: .omitted))")
                 } else {
                     Text("\(activity.reduce(0) { $0 + $1.reviews }) reviews in the last year · \(activity.count) days studied")
                 }
-                Spacer()
+                Spacer(minLength: Space.block)
                 Text("Less").font(.caption2)
                 ForEach([0, 1, 2, 3, 4], id: \.self) { i in
                     RoundedRectangle(cornerRadius: 2.5).fill(level(i)).frame(width: 11, height: 11)
