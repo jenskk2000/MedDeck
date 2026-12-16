@@ -71,7 +71,7 @@ struct LinksMapView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var map = LinksMapModel()
     @State private var options = GraphOptions()
-    @State private var scopeTitle = "All cards"
+    @State private var scopeTitle = String(localized: "All cards")
     @State private var colouring = GraphColouring.mastery
     @State private var selected: Int?
     @State private var hovered: Int?
@@ -102,6 +102,10 @@ struct LinksMapView: View {
         .task(id: options) { map.load(model.library, options: options) }
         .onChange(of: model.revision) { _, _ in reload() }
         .onChange(of: map.graph.nodes.count) { _, _ in focusPending() }
+        .onChange(of: map.loading) { _, loading in
+            guard !loading else { return }
+            Task { try? await Task.sleep(for: .milliseconds(700)); if model.graphFocus == nil && selected == nil { fit(animated: true) } }
+        }
         .onAppear(perform: installScrollZoom)
         .onDisappear {
             map.stop()
@@ -119,7 +123,7 @@ struct LinksMapView: View {
     var toolbar: some View {
         HStack(spacing: 12) {
             Menu {
-                Button("All cards") { setScope(.all, "All cards") }
+                Button("All cards") { setScope(.all, String(localized: "All cards")) }
                 Menu("Deck") {
                     ForEach(model.decks) { d in Button(d.name) { setScope(.decks((try? model.library.deckFamily(d.id)) ?? [d.id]), d.name) } }
                 }
@@ -130,27 +134,32 @@ struct LinksMapView: View {
             .fixedSize()
             .help("Which cards to map")
 
-            Toggle("Tags", isOn: $options.showTags).toggleStyle(.button)
-            Toggle("Lectures", isOn: $options.showLectures).toggleStyle(.button)
-            Toggle("Links", isOn: $options.showLinks).toggleStyle(.button)
-            Picker("Tag level", selection: Binding(get: { options.tagDepth ?? 0 }, set: { options.tagDepth = $0 == 0 ? nil : $0 })) {
-                Text("Full tags").tag(0)
-                Text("Level 1").tag(1)
-                Text("Level 2").tag(2)
-                Text("Level 3").tag(3)
-            }
+            Menu {
+                Toggle("Tags", isOn: $options.showTags)
+                Toggle("Lectures", isOn: $options.showLectures)
+                Toggle("Links", isOn: $options.showLinks)
+                Divider()
+                Picker("Tag level", selection: Binding(get: { options.tagDepth ?? 0 }, set: { options.tagDepth = $0 == 0 ? nil : $0 })) {
+                    Text("Full tags").tag(0)
+                    Text("Level 1").tag(1)
+                    Text("Level 2").tag(2)
+                    Text("Level 3").tag(3)
+                }
+                .disabled(!options.showTags)
+                Divider()
+                Toggle("Also show suspended (locked) premade cards", isOn: $options.includeSuspended)
+            } label: { Label("Show", systemImage: "line.3.horizontal.decrease.circle") }
             .fixedSize()
             .help("Group cards by broader tags (Level 1 = top of the A::B::C hierarchy)")
-            .disabled(!options.showTags)
-            Toggle("Locked", isOn: $options.includeSuspended).toggleStyle(.button)
-                .help("Also show suspended (locked) premade cards")
             Picker("Colour", selection: $colouring) {
-                ForEach(GraphColouring.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented).fixedSize()
+                ForEach(GraphColouring.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+            }.pickerStyle(.segmented).fixedSize().labelsHidden()
+            Button { fit(animated: true) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                .help("Fit the whole map in the window")
             Spacer()
             HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Find a card or tag", text: $query).textFieldStyle(.plain).frame(width: 170)
+                TextField("Find a card or tag", text: $query).textFieldStyle(.plain).frame(minWidth: 100, maxWidth: 170)
                     .onSubmit { if let first = matches.first { select(first, centre: true) } }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
@@ -254,7 +263,7 @@ struct LinksMapView: View {
         }
     }
 
-    func dot(_ c: Color, _ label: String) -> some View {
+    func dot(_ c: Color, _ label: LocalizedStringKey) -> some View {
         HStack(spacing: 4) { Circle().fill(c).frame(width: 8, height: 8); Text(label).foregroundStyle(.secondary) }
     }
 
@@ -422,6 +431,18 @@ struct LinksMapView: View {
         }
     }
 
+    /// Zooms and centres so every node is in view.
+    func fit(animated: Bool) {
+        let pos = map.positions
+        guard !pos.isEmpty, viewSize.width > 50, viewSize.height > 50 else { return }
+        let xs = pos.map(\.x), ys = pos.map(\.y)
+        let w = max(xs.max()! - xs.min()!, 60), h = max(ys.max()! - ys.min()!, 60)
+        let s = min((viewSize.width - 120) / w, (viewSize.height - 160) / h).clamped(min: 0.08, max: 2.2)
+        let cx = (xs.max()! + xs.min()!) / 2, cy = (ys.max()! + ys.min()!) / 2
+        let apply = { scale = s; offset = CGSize(width: -cx * s, height: -cy * s - 30) }
+        if animated { withAnimation(.easeInOut(duration: 0.4), apply) } else { apply() }
+    }
+
     func select(noteID: Int64) {
         if let i = map.index(ofNote: noteID) { select(i, centre: true) } else { editingNote = noteID }
     }
@@ -433,7 +454,7 @@ struct LinksMapView: View {
             select(i, centre: true)
         } else if !map.loading, options.scope != .all {
             options.scope = .all
-            scopeTitle = "All cards"
+            scopeTitle = String(localized: "All cards")
         } else if !map.loading {
             model.graphFocus = nil
         }
@@ -462,9 +483,9 @@ enum MasteryColour {
 
     static func describe(_ m: MasteryLevel) -> String {
         switch m {
-        case .new: return "Not studied yet"
-        case .suspended: return "Locked"
-        case .studied(let r): return "Recall now \(Int((r * 100).rounded()))%"
+        case .new: return String(localized: "Not studied yet")
+        case .suspended: return String(localized: "Locked")
+        case .studied(let r): return String(localized: "Recall now \(Int((r * 100).rounded()))%")
         }
     }
 }
@@ -497,7 +518,7 @@ struct GraphInspector: View {
                 }
                 HStack(spacing: 8) {
                     Circle().fill(MasteryColour.of(node.mastery)).frame(width: 10, height: 10)
-                    Text(MasteryColour.describe(node.mastery) + (node.kind == .note ? "" : " on average")).foregroundStyle(.secondary)
+                    Text(node.kind == .note ? MasteryColour.describe(node.mastery) : String(localized: "\(MasteryColour.describe(node.mastery)) on average")).foregroundStyle(.secondary)
                 }.font(.callout)
 
                 switch node.kind {
@@ -541,7 +562,7 @@ struct GraphInspector: View {
         let index = graph.nodes.firstIndex { $0.id == node.id }
         let members = index.map { graph.neighbours(of: $0).filter { graph.nodes[$0].kind == .note } } ?? []
         let sorted = members.sorted { (graph.nodes[$0].mastery.recall ?? 2) < (graph.nodes[$1].mastery.recall ?? 2) }
-        Text("\(node.size) card\(node.size == 1 ? "" : "s")").foregroundStyle(.secondary)
+        Text("^[\(node.size) card](inflect: true)").foregroundStyle(.secondary)
         if let study {
             Button { model.selection = nil; model.startStudy(study) } label: { Label("Study these cards", systemImage: "play.fill") }
                 .buttonStyle(.borderedProminent)
@@ -584,9 +605,9 @@ struct NoteLinksSection: View {
                 }
                 .help("Open the lecture PDF at the slide this card came from")
             }
-            group("Links", outgoing, removable: true)
-            group("Backlinks", incoming, removable: true)
-            if !sameSlide.isEmpty { group("From the same slide", sameSlide, removable: false) }
+            group(String(localized: "Links"), outgoing, removable: true, empty: String(localized: "None yet. Link related cards to build your map."))
+            group(String(localized: "Backlinks"), incoming, removable: true, empty: String(localized: "No card links here yet."))
+            if !sameSlide.isEmpty { group(String(localized: "From the same slide"), sameSlide, removable: false, empty: "") }
             HStack {
                 Button { picking = true } label: { Label("Link to another card…", systemImage: "link.badge.plus") }
                     .popover(isPresented: $picking, arrowEdge: .bottom) {
@@ -606,11 +627,11 @@ struct NoteLinksSection: View {
         .onChange(of: noteID) { _, _ in load() }
     }
 
-    @ViewBuilder func group(_ title: String, _ ids: [Int64], removable: Bool) -> some View {
+    @ViewBuilder func group(_ title: String, _ ids: [Int64], removable: Bool, empty: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(title) (\(ids.count))").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             if ids.isEmpty {
-                Text(title == "Links" ? "None yet. Link related cards to build your map." : "No card links here yet.")
+                Text(empty)
                     .font(.caption).foregroundStyle(.tertiary)
             }
             ForEach(ids, id: \.self) { id in
@@ -636,7 +657,7 @@ struct NoteLinksSection: View {
         let fields = (try? lib.noteContent(noteID: noteID))?.fields.joined(separator: " ") ?? ""
         lecture = LectureRef.find(in: fields)
         if let lecture {
-            lectureTitle = (try? lib.db.query("SELECT title FROM lectures WHERE id=?", [lecture.lectureID]) { $0.string(0) })?.first ?? "Lecture"
+            lectureTitle = (try? lib.db.query("SELECT title FROM lectures WHERE id=?", [lecture.lectureID]) { $0.string(0) })?.first ?? String(localized: "Lecture")
         }
     }
 
@@ -692,17 +713,18 @@ extension AppModel {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Export here"
-        panel.message = "MedDeck writes a new folder here with one Markdown file per card and per lecture. Open it in Obsidian or any editor."
+        panel.prompt = String(localized: "Export here")
+        panel.message = String(localized: "MedDeck writes a new folder here with one Markdown file per card and per lecture. Open it in Obsidian or any editor.")
         guard panel.runModal() == .OK, let base = panel.url else { return }
         let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withFullDate])
-        var folder = base.appendingPathComponent("MedDeck export \(stamp)", isDirectory: true)
+        let name = String(localized: "MedDeck export")
+        var folder = base.appendingPathComponent("\(name) \(stamp)", isDirectory: true)
         var n = 2
         while FileManager.default.fileExists(atPath: folder.path) {
-            folder = base.appendingPathComponent("MedDeck export \(stamp) \(n)", isDirectory: true)
+            folder = base.appendingPathComponent("\(name) \(stamp) \(n)", isDirectory: true)
             n += 1
         }
-        importStatus = "Exporting as Markdown…"
+        importStatus = String(localized: "Exporting as Markdown…")
         let lib = library
         let target = folder
         Task.detached {
@@ -710,7 +732,7 @@ extension AppModel {
                 let r = try MarkdownExport(library: lib, scope: scope).export(to: target)
                 await MainActor.run {
                     self.importStatus = nil
-                    self.toast = "Exported \(r.notes) cards and \(r.lectures) lectures"
+                    self.toast = String(localized: "Exported \(r.notes) cards and \(r.lectures) lectures")
                     NSWorkspace.shared.activateFileViewerSelecting([target])
                 }
             } catch {
