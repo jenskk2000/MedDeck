@@ -15,7 +15,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Text(greeting).font(.largeTitle.bold())
+                    Text(LocalizedStringKey(greeting)).font(.largeTitle.bold())
                 }
 
                 if let w = workload, w.inBacklog { BacklogBanner(workload: w) }
@@ -68,7 +68,7 @@ struct TodayView: View {
                     Button { model.selection = .leeches } label: {
                         HStack {
                             Image(systemName: "exclamationmark.bubble").foregroundStyle(.orange)
-                            Text("\(leechCount) card\(leechCount == 1 ? "" : "s") keep slipping. Rewrite or park them in the leech inbox.")
+                            Text("^[\(leechCount) card](inflect: true) keep slipping. Rewrite or park them in the leech inbox.")
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                         }.padding(12).background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
@@ -104,9 +104,9 @@ struct TodayView: View {
     func budgetExplanation(_ w: Workload) -> String {
         let spc = Int(w.secondsPerCard.rounded())
         if w.reviewMinutesToday > Double(w.budgetMinutes) {
-            return "Reviews alone exceed your budget today, so new cards are paused. Clearing reviews first protects what you already know."
+            return String(localized: "Reviews alone exceed your budget today, so new cards are paused. Clearing reviews first protects what you already know.")
         }
-        return "About \(spc) s per card. Room for about \(min(w.newCardsFittingBudget, 999)) new cards today within your budget."
+        return String(localized: "About \(spc) s per card. Room for about \(min(w.newCardsFittingBudget, 999)) new cards today within your budget.")
     }
 
     func load() {
@@ -126,7 +126,7 @@ struct BacklogBanner: View {
             Image(systemName: "lifepreserver").font(.title2).foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Backlog mode is on").font(.headline)
-                Text("You have \(workload.overdue) overdue reviews. New cards are paused, and overdue cards you're most likely to still remember come first, so each minute clears the most. At about \(Int(Double(workload.budgetMinutes) * 1.5)) minutes a day you'll be clear in \(workload.backlogDaysToClear) day\(workload.backlogDaysToClear == 1 ? "" : "s").")
+                Text("You have \(workload.overdue) overdue reviews. New cards are paused, and overdue cards you're most likely to still remember come first, so each minute clears the most. At about \(Int(Double(workload.budgetMinutes) * 1.5)) minutes a day you'll be clear in ^[\(workload.backlogDaysToClear) day](inflect: true).")
                     .foregroundStyle(.secondary)
             }
         }
@@ -145,8 +145,8 @@ struct StatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(value)").font(.system(size: 40, weight: .bold, design: .rounded)).foregroundStyle(color).monospacedDigit()
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
-            if let footnote { Text(footnote).font(.caption).foregroundStyle(.tertiary) }
+            Text(LocalizedStringKey(label)).font(.subheadline).foregroundStyle(.secondary)
+            if let footnote { Text(LocalizedStringKey(footnote)).font(.caption).foregroundStyle(.tertiary) }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,7 +186,7 @@ struct HeatmapView: View {
             }
             HStack {
                 if let (day, n) = hovered {
-                    Text("\(n) review\(n == 1 ? "" : "s") on \(day.formatted(date: .abbreviated, time: .omitted))")
+                    Text("^[\(n) review](inflect: true) on \(day.formatted(date: .abbreviated, time: .omitted))")
                 } else {
                     Text("\(activity.reduce(0) { $0 + $1.reviews }) reviews in the last year · \(activity.count) days studied")
                 }

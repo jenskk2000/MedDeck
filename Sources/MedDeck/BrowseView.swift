@@ -202,7 +202,7 @@ struct CardComposer: View {
 
     func field(_ label: String, text: Binding<String>, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(LocalizedStringKey(label)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextEditor(text: text).font(.body).frame(height: height).scrollContentBackground(.hidden)
                 .padding(6).background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
@@ -214,7 +214,7 @@ struct CardComposer: View {
             let deck = try model.library.ensureDeck(named: deckName)
             let tags = tagText.split(separator: " ").map(String.init)
             if request.cloze {
-                guard !Cloze.numbers(in: request.front).isEmpty else { model.errorMessage = "Add a cloze like {{c1::answer}} first."; return }
+                guard !Cloze.numbers(in: request.front).isEmpty else { model.errorMessage = String(localized: "Add a cloze like {{c1::answer}} first."); return }
                 try model.library.addNote(noteTypeID: Library.clozeNoteTypeID, fields: [request.front, extra, request.source], tags: tags, deckID: deck)
             } else {
                 try model.library.addNote(noteTypeID: Library.basicNoteTypeID, fields: [request.front, request.back, extra, request.source], tags: tags, deckID: deck)

@@ -280,7 +280,7 @@ struct LectureReader: View {
     func unlock() {
         saveTag()
         let n = (try? model.library.unlock(scope: .tag(lecture.tag.trimmingCharacters(in: .whitespaces)))) ?? 0
-        model.toast = "Unlocked \(n) cards for \(lecture.title)"
+        model.toast = String(localized: "Unlocked \(n) cards for \(lecture.title)")
         model.reload()
         refreshLocked()
     }

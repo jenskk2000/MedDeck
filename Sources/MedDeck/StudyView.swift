@@ -108,7 +108,7 @@ struct StudyView: View {
     func gradeButton(_ rating: Rating, key: Character, color: Color, extraKey: KeyEquivalent? = nil) -> some View {
         Button { answer(rating) } label: {
             VStack(spacing: 2) {
-                Text(rating.label).font(.headline)
+                Text(LocalizedStringKey(rating.label)).font(.headline)
                 Text(previews[rating].map(formatInterval) ?? "").font(.caption).opacity(0.85)
             }
             .frame(width: settings.twoButtonGrading ? 180 : 110).padding(.vertical, 2)
@@ -174,7 +174,7 @@ struct StudyView: View {
     func suspend() {
         guard let card else { return }
         try? model.library.setSuspended(cardID: card.id, true)
-        model.toast = "Card suspended"
+        model.toast = String(localized: "Card suspended")
         loadNext()
     }
 
@@ -197,7 +197,7 @@ struct DoneView: View {
         VStack(spacing: 14) {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(.green)
             Text("Done for now").font(.largeTitle.bold())
-            Text(reviewed > 0 ? "You answered \(reviewed) card\(reviewed == 1 ? "" : "s") this session." : "Nothing is due here right now.")
+            Text(reviewed > 0 ? "You answered ^[\(reviewed) card](inflect: true) this session." : "Nothing is due here right now.")
                 .foregroundStyle(.secondary)
             Button("Back to Today", action: close).buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: [])
         }

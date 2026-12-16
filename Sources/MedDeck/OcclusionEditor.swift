@@ -31,10 +31,10 @@ struct OcclusionEditor: View {
             }
             Divider()
             HStack {
-                Text("\(masks.count) card\(masks.count == 1 ? "" : "s")").foregroundStyle(.secondary)
+                Text("^[\(masks.count) card](inflect: true)").foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Add \(masks.count) card\(masks.count == 1 ? "" : "s")") { save() }
+                Button("Add ^[\(masks.count) card](inflect: true)") { save() }
                     .buttonStyle(.borderedProminent).disabled(masks.isEmpty)
                     .keyboardShortcut(.return, modifiers: [.command])
             }
@@ -132,7 +132,7 @@ struct OcclusionEditor: View {
                                       fields: [request.imageFilename, json, header, extra, request.source],
                                       tags: tagText.split(separator: " ").map(String.init), deckID: deck)
             model.reload()
-            model.toast = "Added \(masks.count) image occlusion cards"
+            model.toast = String(localized: "Added \(masks.count) image occlusion cards")
             dismiss()
         } catch {
             model.errorMessage = error.localizedDescription

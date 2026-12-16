@@ -136,7 +136,7 @@ struct ExamCard: View {
 }
 
 func formatName(_ f: ExamFormat) -> String {
-    Locale.current.language.languageCode?.identifier == "da" ? f.danishName : f.englishName
+    Bundle.main.preferredLocalizations.first == "da" ? f.danishName : f.englishName
 }
 
 struct Metric: View {

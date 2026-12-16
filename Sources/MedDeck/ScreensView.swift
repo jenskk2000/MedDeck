@@ -61,7 +61,7 @@ struct ScopeDetailView: View {
         .confirmationDialog("Unlock \(suspended) cards?", isPresented: $confirmUnlock) {
             Button("Unlock \(suspended) cards") {
                 let n = (try? model.library.unlock(scope: scope)) ?? 0
-                model.toast = "Unlocked \(n) cards. A snapshot was saved first."
+                model.toast = String(localized: "Unlocked \(n) cards. A snapshot was saved first.")
                 model.reload()
             }
         } message: {
@@ -214,6 +214,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            LanguageSection()
             Section("Daily load") {
                 Stepper("Study time budget: \(model.settings.minutesPerDay) min/day", value: $model.settings.minutesPerDay, in: 10...480, step: 10)
                 Text("New cards are capped so today's reviews fit in this time.").font(.caption).foregroundStyle(.secondary)
@@ -247,7 +248,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 600)
+        .frame(width: 520, height: 680)
         .onChange(of: model.settings) { _, _ in model.saveSettings() }
     }
 }

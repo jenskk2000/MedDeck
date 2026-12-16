@@ -126,7 +126,7 @@ final class AppModel: ObservableObject {
     }
 
     func importDeck(url: URL, premade: Bool) {
-        importStatus = "Starting import…"
+        importStatus = String(localized: "Starting import…")
         let lib = library
         Task.detached {
             let access = url.startAccessingSecurityScopedResource()
@@ -138,8 +138,9 @@ final class AppModel: ObservableObject {
                 await MainActor.run {
                     self.importStatus = nil
                     self.reload()
-                    self.toast = "Imported \(r.notes) notes and \(r.cards) cards"
-                        + (premade ? ". They start suspended: unlock them by tag or lecture." : ".")
+                    self.toast = premade
+                        ? String(localized: "Imported \(r.notes) notes and \(r.cards) cards. They start suspended: unlock them by tag or lecture.")
+                        : String(localized: "Imported \(r.notes) notes and \(r.cards) cards.")
                 }
             } catch {
                 await MainActor.run {
