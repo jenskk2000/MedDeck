@@ -86,7 +86,7 @@ struct ExamCard: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: Space.pair) {
-                    Text(days == 0 ? String(localized: "Today") : String(localized: "\(days) days")).font(.title2.bold().monospacedDigit())
+                    Text(days == 0 ? String(localized: "Today") : days == 1 ? String(localized: "1 day") : String(localized: "\(days) days")).font(.title2.bold().monospacedDigit())
                     if exam.isActive(at: .now) {
                         Chip(text: "Exam mode", accent: true)
                     } else {
@@ -318,7 +318,9 @@ struct ExamBanner: View {
                         .foregroundStyle(Theme.accent)
                     VStack(alignment: .leading, spacing: Space.pair) {
                         let days = exam.daysLeft(from: .now)
-                        Text(days == 0 ? String(localized: "\(exam.name) is today") : String(localized: "\(exam.name) in \(days) days")).font(.headline)
+                        Text(days == 0 ? String(localized: "\(exam.name) is today")
+                             : days == 1 ? String(localized: "\(exam.name) in 1 day")
+                             : String(localized: "\(exam.name) in \(days) days")).font(.headline)
                         if let r = readiness?.predictedRecallAll {
                             Text("Expected recall on the day: \(Int((r * 100).rounded()))%").font(.callout).foregroundStyle(.secondary)
                         } else {
