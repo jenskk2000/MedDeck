@@ -51,18 +51,40 @@ extension NSColor {
 
 // MARK: - Spacing
 
-/// One 4-pt based scale for every gap and padding in the app. Never use raw numbers in views.
-/// Rule of thumb: label↔value xs, items in a group s, groups in a card l, card padding xl,
-/// cards on a screen xl, screen edges xxl.
+/// One 4-pt scale for every gap and padding. Never use raw numbers in views.
+///
+/// The scale is applied by *proximity*: the more related two things are, the closer they sit,
+/// and every level of the hierarchy is strictly wider than the one inside it:
+///
+///   4   pair      label and its sub-label, eyebrow and heading
+///   8   stack     items in one group (bar and its caption, chips)
+///   12  group     a card's title to its content; between buttons
+///   16  block     between groups inside one card; tiles in a row
+///   20  inset     card padding (wider than anything inside the card)
+///   24  cards     between cards (wider than the card padding, so cards read as separate)
+///   32  section   screen margins; screen header to the first card
+///   48  end       breathing room after the last card
+///
+/// Prefer the semantic names; the raw steps exist for the rare in-between case.
 enum Space {
     static let xxs: CGFloat = 2
     static let xs: CGFloat = 4
     static let s: CGFloat = 8
     static let m: CGFloat = 12
     static let l: CGFloat = 16
+    static let ml: CGFloat = 20
     static let xl: CGFloat = 24
     static let xxl: CGFloat = 32
     static let xxxl: CGFloat = 48
+
+    static let pair = xs
+    static let stack = s
+    static let group = m
+    static let block = l
+    static let inset = ml
+    static let cards = xl
+    static let section = xxl
+    static let end = xxxl
 }
 
 enum Layout {
@@ -71,11 +93,12 @@ enum Layout {
 }
 
 extension View {
-    /// Standard screen frame: 32-pt margins, a readable max width, centred in the window.
+    /// Standard screen frame: section margins, a readable max width, centred in the window.
     func screenContainer() -> some View {
-        padding(.horizontal, Space.xxl)
-            .padding(.vertical, Space.xxl)
-            .frame(maxWidth: Layout.contentWidth + Space.xxl * 2, alignment: .leading)
+        padding(.horizontal, Space.section)
+            .padding(.top, Space.section)
+            .padding(.bottom, Space.end)
+            .frame(maxWidth: Layout.contentWidth + Space.section * 2, alignment: .leading)
             .frame(maxWidth: .infinity)
     }
 }
@@ -84,14 +107,18 @@ extension View {
 
 /// A white (or charcoal) card with a hairline border. Replaces GroupBox.
 struct MDCard<Content: View>: View {
-    var padding: CGFloat = Space.xl
+    var padding: CGFloat = Space.inset
+    /// Shorter vertical padding for one-line row cards; the horizontal inset stays the same
+    /// so every card's content shares one left edge.
+    var verticalPadding: CGFloat? = nil
     var highlighted = false
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         content
-            .padding(padding)
+            .padding(.horizontal, padding)
+            .padding(.vertical, verticalPadding ?? padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             .overlay(
@@ -112,7 +139,7 @@ struct Chip: View {
         Text(text)
             .font(.system(size: 12, weight: .semibold))
             .lineLimit(1)
-            .padding(.horizontal, Space.m - 2).padding(.vertical, Space.xs)
+            .padding(.horizontal, Space.s + Space.xxs).padding(.vertical, Space.xs)
             .foregroundStyle(accent ? Theme.accent : Theme.chipText)
             .background(accent ? Theme.accentSoft : Theme.chip, in: Capsule())
     }
@@ -141,8 +168,8 @@ struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
-            .padding(.horizontal, Space.xl).padding(.vertical, Space.m - 1)
-            .frame(minWidth: minWidth, minHeight: 44)
+            .padding(.horizontal, Space.ml).padding(.vertical, Space.s)
+            .frame(minWidth: minWidth, minHeight: 36)
             .foregroundStyle(kind == .primary ? Theme.onInk : Theme.text)
             .background(kind == .primary ? Theme.ink : Theme.surface, in: Capsule())
             .overlay(Capsule().strokeBorder(kind == .primary ? .clear : Theme.border))
@@ -156,15 +183,35 @@ extension ButtonStyle where Self == PillButtonStyle {
     static var pillSecondary: PillButtonStyle { PillButtonStyle(kind: .secondary) }
 }
 
-/// Large tight heading used at the top of each screen.
-struct ScreenTitle: View {
+/// Large tight heading used at the top of each screen. `trailing` (chips, a button) is
+/// centred on the title line instead of floating on its baseline.
+struct ScreenTitle<Trailing: View>: View {
     let title: LocalizedStringKey
     var eyebrow: LocalizedStringKey? = nil
+    var subtitle: LocalizedStringKey? = nil
+    @ViewBuilder var trailing: Trailing
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.pair) {
             if let eyebrow { Text(eyebrow).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.muted) }
-            Text(title).font(.system(size: 40, weight: .bold)).tracking(-0.8).foregroundStyle(Theme.text)
+            HStack(alignment: .center, spacing: Space.group) {
+                Text(title).font(.system(size: 34, weight: .bold)).tracking(-0.6).foregroundStyle(Theme.text)
+                    .lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: Space.block)
+                trailing
+            }
+            if let subtitle {
+                Text(subtitle).foregroundStyle(Theme.muted)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .padding(.top, Space.pair)
+            }
         }
+    }
+}
+
+extension ScreenTitle where Trailing == EmptyView {
+    init(title: LocalizedStringKey, eyebrow: LocalizedStringKey? = nil, subtitle: LocalizedStringKey? = nil) {
+        self.init(title: title, eyebrow: eyebrow, subtitle: subtitle) { EmptyView() }
     }
 }
 
@@ -172,7 +219,7 @@ struct ScreenTitle: View {
 struct MDGroupBoxStyle: GroupBoxStyle {
     func makeBody(configuration: Configuration) -> some View {
         MDCard {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.group) {
                 configuration.label.font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.text)
                 configuration.content
             }

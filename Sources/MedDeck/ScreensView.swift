@@ -15,27 +15,27 @@ struct ScopeDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.xs) {
+            VStack(alignment: .leading, spacing: Space.cards) {
+                VStack(alignment: .leading, spacing: Space.pair) {
                     ScreenTitle(title: LocalizedStringKey(title.components(separatedBy: "::").last ?? title), eyebrow: isTag ? "Tag" : "Deck")
                     if title.contains("::") { Text(title).font(.caption).foregroundStyle(Theme.muted).textSelection(.enabled) }
                 }
-                .padding(.bottom, Space.s)
-                HStack(spacing: Space.l) {
+                .padding(.bottom, Space.section - Space.cards)
+                HStack(spacing: Space.block) {
                     StatTile(value: counts.review + counts.learning, label: "Due", color: Theme.accent)
                     StatTile(value: counts.new, label: "New today")
                     StatTile(value: counts.total, label: "Active cards")
                     StatTile(value: suspended, label: "Locked (suspended)", color: Theme.muted)
                 }
-                HStack {
-                    Button { model.startStudy(scope) } label: { Label("Study", systemImage: "play.fill").padding(.horizontal, Space.xl) }
+                HStack(spacing: Space.group) {
+                    Button { model.startStudy(scope) } label: { Label("Study", systemImage: "play.fill") }
                         .buttonStyle(.pill).disabled(counts.totalDue == 0)
                     if suspended > 0 {
                         Button { confirmUnlock = true } label: { Label("Unlock \(suspended) cards", systemImage: "lock.open") }
+                            .buttonStyle(.pillSecondary)
                             .help("Unsuspend these cards so they enter your new-card queue (lecture sync).")
                     }
                 }
-                .controlSize(.large)
 
                 if let m = mastery {
                     GroupBox("Mastery") {
@@ -84,19 +84,19 @@ struct LeechInboxView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.stack) {
                 ScreenTitle(title: "Leech inbox")
                 Text("Cards you've forgotten \(Library.leechThreshold) or more times, or that take over 20 seconds every time. A leech is usually a badly written card, not a lazy student: rewrite it, split it, add a mnemonic or image, or park it on purpose.")
                     .foregroundStyle(Theme.muted)
                     .frame(maxWidth: 640, alignment: .leading)
             }
-            .padding(.horizontal, Space.xxl).padding(.top, Space.xxl).padding(.bottom, Space.l)
+            .padding(.horizontal, Space.section).padding(.top, Space.section).padding(.bottom, Space.cards)
             if leeches.isEmpty {
                 ContentUnavailableView("No leeches", systemImage: "checkmark.circle", description: Text("Every card is behaving."))
             } else {
                 List(leeches) { leech in
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack(alignment: .top, spacing: Space.group) {
+                        VStack(alignment: .leading, spacing: Space.pair) {
                             Text(leech.preview).lineLimit(3)
                             if let secs = leech.slowSeconds {
                                 Text("Slow: about \(Int(secs.rounded())) seconds per review").font(.caption).foregroundStyle(Theme.warning)
@@ -135,20 +135,22 @@ struct StatsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                ScreenTitle(title: "Stats").padding(.bottom, Space.s)
+            VStack(alignment: .leading, spacing: Space.cards) {
+                ScreenTitle(title: "Stats").padding(.bottom, Space.section - Space.cards)
                 GroupBox {
-                    VStack(alignment: .leading, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: Space.group) {
                         CardTitle(text: "Review heatmap", trailing: "\(streak)-day streak")
                         HeatmapView(activity: activity)
                     }
                 }
                 GroupBox {
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Text("True retention").font(.system(size: 15, weight: .bold))
-                        Text("Share of mature reviews you passed. Your target is \(Int(model.settings.desiredRetention * 100))%.")
-                            .font(.callout).foregroundStyle(.secondary)
-                        Grid(alignment: .leading, horizontalSpacing: 30, verticalSpacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.group) {
+                        VStack(alignment: .leading, spacing: Space.pair) {
+                            CardTitle(text: "True retention")
+                            Text("Share of mature reviews you passed. Your target is \(Int(model.settings.desiredRetention * 100))%.")
+                                .font(.callout).foregroundStyle(Theme.muted)
+                        }
+                        Grid(alignment: .leading, horizontalSpacing: Space.cards, verticalSpacing: Space.stack) {
                             GridRow { Text("Period").bold(); Text("Retention").bold(); Text("Reviews").bold(); Text("All answers").bold() }
                             ForEach(retention.indices, id: \.self) { i in
                                 GridRow {
@@ -164,15 +166,17 @@ struct StatsView: View {
                 }
                 if !topTags.isEmpty {
                     GroupBox {
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            Text("Mastery by top-level tag").font(.system(size: 15, weight: .bold))
+                        VStack(alignment: .leading, spacing: Space.group) {
+                            CardTitle(text: "Mastery by top-level tag")
+                            VStack(alignment: .leading, spacing: Space.stack) {
                             ForEach(topTags, id: \.0) { tag, recall, studied, new in
-                                HStack {
+                                HStack(spacing: Space.group) {
                                     Text(tag).lineLimit(1)
                                     Spacer()
                                     Text("\(studied) studied · \(new) new").font(.caption).foregroundStyle(.secondary)
-                                    Text(recall.map { "\(Int($0 * 100))%" } ?? "–").frame(width: 46, alignment: .trailing).foregroundStyle(color(recall))
+                                    Text(recall.map { "\(Int($0 * 100))%" } ?? "–").frame(width: 48, alignment: .trailing).foregroundStyle(color(recall))
                                 }
+                            }
                             }
                         }
                     }
