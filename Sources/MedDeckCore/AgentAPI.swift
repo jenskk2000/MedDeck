@@ -59,6 +59,20 @@ public final class AgentAPI: @unchecked Sendable {
         AgentTool(name: "update_apkg",
                   description: "Safely update a shared deck (e.g. a new AnKing version) from a local .apkg: changes upstream content and adds new notes/cards, but never touches personal fields, notes the user edited, the user's tags, suspension or review history. dry_run (default true) returns the diff only.",
                   schema: obj(["path": ["type": "string"], "dry_run": ["type": "boolean"], "premade": ["type": "boolean"]], required: ["path"])),
+        AgentTool(name: "link_notes",
+                  description: "Link two related notes (like an Obsidian [[link]]). The target shows it as a backlink. unlink=true removes the link in either direction.",
+                  schema: obj(["from_note": ["type": "integer"], "to_note": ["type": "integer"], "unlink": ["type": "boolean"]],
+                              required: ["from_note", "to_note"])),
+        AgentTool(name: "note_links",
+                  description: "A note's links, backlinks, the lecture slide it came from and other notes from that slide.",
+                  schema: obj(["note_id": ["type": "integer"]], required: ["note_id"])),
+        AgentTool(name: "links_map",
+                  description: "The links map as data: notes, tag and lecture hubs with mastery (recall probability now), and edges (tag, lecture, link). Optional tag or deck scope, tag_depth to group by broader tags, max_notes (default 300).",
+                  schema: obj(["tag": ["type": "string"], "deck": ["type": "string"], "tag_depth": ["type": "integer"], "max_notes": ["type": "integer"]])),
+        AgentTool(name: "export_markdown",
+                  description: "Export notes (optionally one tag or deck) and lectures as Markdown files with YAML front matter into a new folder at path. The folder opens as an Obsidian vault.",
+                  schema: obj(["path": ["type": "string"], "tag": ["type": "string"], "deck": ["type": "string"], "include_files": ["type": "boolean"]],
+                              required: ["path"])),
         AgentTool(name: "import_apkg",
                   description: "Import an Anki .apkg file from a local path. premade=true imports it suspended (for AnKing-style decks).",
                   schema: obj(["path": ["type": "string"], "premade": ["type": "boolean"]], required: ["path"])),
@@ -137,6 +151,47 @@ public final class AgentAPI: @unchecked Sendable {
             let dry = args["dry_run"] as? Bool ?? true
             let n = dry ? try lib.suspendedCount(scope: scope) : try lib.unlock(scope: scope)
             return [dry ? "would_unlock" : "unlocked": n]
+        case "link_notes":
+            guard let a = Self.int(args["from_note"]), let b = Self.int(args["to_note"]) else { throw APIError.missing("from_note and to_note") }
+            for id in [a, b] where try lib.noteContent(noteID: id) == nil { throw APIError.notFound("note \(id)") }
+            if args["unlink"] as? Bool == true { try lib.unlinkNotes(from: a, to: b) } else { try lib.linkNotes(from: a, to: b) }
+            return ["ok": true]
+        case "note_links":
+            guard let id = Self.int(args["note_id"]) else { throw APIError.missing("note_id") }
+            guard let note = try lib.noteContent(noteID: id) else { throw APIError.notFound("note \(id)") }
+            let brief: (Int64) -> [String: Any] = { ["id": $0, "title": lib.noteTitle($0)] }
+            var out: [String: Any] = ["links": try lib.outgoingLinks(of: id).map(brief), "backlinks": try lib.backlinks(of: id).map(brief),
+                                      "same_slide": try lib.lectureSiblings(of: id).map(brief)]
+            if let ref = LectureRef.find(in: note.fields.joined(separator: " ")) {
+                out["lecture"] = ["lecture_id": ref.lectureID, "slide": ref.page + 1, "url": ref.url.absoluteString]
+            }
+            return out
+        case "links_map":
+            var opts = GraphOptions()
+            opts.scope = try Self.scope(args, lib) ?? .all
+            opts.tagDepth = Self.int(args["tag_depth"]).map(Int.init)
+            opts.maxNotes = Self.int(args["max_notes"]).map(Int.init) ?? 300
+            let g = try lib.knowledgeGraph(opts)
+            let nodes: [[String: Any]] = g.nodes.enumerated().map { i, n in
+                var d: [String: Any] = ["index": i, "kind": "\(n.kind)", "label": n.label, "size": n.size]
+                if let id = n.noteID { d["note_id"] = id }
+                if let t = n.tag { d["tag"] = t }
+                if let l = n.lectureID { d["lecture_id"] = l }
+                switch n.mastery {
+                case .new: d["mastery"] = "new"
+                case .suspended: d["mastery"] = "suspended"
+                case .studied(let r): d["mastery"] = (r * 1000).rounded() / 1000
+                }
+                return d
+            }
+            return ["nodes": nodes, "edges": g.edges.map { ["from": $0.from, "to": $0.to, "kind": "\($0.kind)"] },
+                    "truncated": g.truncated, "total_notes": g.totalNotes] as [String: Any]
+        case "export_markdown":
+            guard let path = args["path"] as? String else { throw APIError.missing("path") }
+            let folder = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+            let r = try MarkdownExport(library: lib, scope: try Self.scope(args, lib) ?? .all,
+                                       includeFiles: args["include_files"] as? Bool ?? true).export(to: folder)
+            return ["notes": r.notes, "lectures": r.lectures, "files": r.media, "folder": folder.path] as [String: Any]
         case "leeches":
             return try lib.leeches().map { ["card_id": $0.id, "note_id": $0.noteID, "lapses": $0.lapses, "preview": $0.preview, "slow_seconds": $0.slowSeconds as Any] as [String: Any] }
         case "list_exams":
@@ -202,6 +257,16 @@ public final class AgentAPI: @unchecked Sendable {
         f.locale = Locale(identifier: "en_US_POSIX")
         return f
     }()
+
+    /// A tag or deck scope from tool arguments, or nil for everything.
+    static func scope(_ args: [String: Any], _ lib: Library) throws -> StudyScope? {
+        if let t = args["tag"] as? String, !t.isEmpty { return .tag(t) }
+        if let d = args["deck"] as? String, !d.isEmpty {
+            guard let deck = try lib.decks().first(where: { $0.name == d }) else { throw APIError.notFound("deck \(d)") }
+            return .decks(try lib.deckFamily(deck.id))
+        }
+        return nil
+    }
 
     static func int(_ v: Any?) -> Int64? {
         if let i = v as? Int { return Int64(i) }
