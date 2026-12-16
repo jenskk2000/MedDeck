@@ -2,7 +2,7 @@
 # Builds MedDeck.app (universal: Apple silicon + Intel) into ./dist
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.2.1}"
 swift build -c release --arch arm64 --arch x86_64 2>&1 | grep -v "x86_64 architecture is deprecated" || true
 BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/MedDeck"
 APP="dist/MedDeck.app"
@@ -17,8 +17,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>MedDeck</string>
-  <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>da</string></array>
+  <key>CFBundleDevelopmentRegion</key><string>da</string>
+  <key>CFBundleLocalizations</key><array><string>da</string></array>
   <key>CFBundleAllowMixedLocalizations</key><true/>
   <key>CFBundleDisplayName</key><string>MedDeck</string>
   <key>CFBundleIdentifier</key><string>io.github.meddeck</string>

@@ -79,7 +79,7 @@ struct ExamCard: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(exam.name).font(.title2.bold())
-                    Text("\(exam.date.formatted(date: .complete, time: .omitted)) · \(formatName(exam.format))")
+                    Text("\(exam.date.formatted(Date.FormatStyle(date: .complete, time: .omitted).locale(Locale(identifier: "da_DK")))) · \(formatName(exam.format))")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -88,7 +88,7 @@ struct ExamCard: View {
                     if exam.isActive(at: .now) {
                         Label("Exam mode", systemImage: "flame.fill").font(.caption.bold()).foregroundStyle(.orange)
                     } else {
-                        Text("Exam mode from \(exam.rampStart.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(.secondary)
+                        Text("Exam mode from \(exam.rampStart.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Locale(identifier: "da_DK"))))").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -136,7 +136,7 @@ struct ExamCard: View {
 }
 
 func formatName(_ f: ExamFormat) -> String {
-    Bundle.main.preferredLocalizations.first == "da" ? f.danishName : f.englishName
+    f.danishName
 }
 
 struct Metric: View {

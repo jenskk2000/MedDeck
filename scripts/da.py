@@ -273,8 +273,4 @@ DA = {
     "locked": "låst",
     "–": "–",
     "⇧⌘C in most editors; here, type {{c%lld::answer}}": "⇧⌘C i de fleste editorer; her skriver du {{c%lld::svar}}",
-    # Settings: language
-    "Language": "Sprog",
-    "Same as macOS": "Som macOS",
-    "Takes effect the next time you open MedDeck.": "Træder i kraft næste gang du åbner MedDeck.",
 }

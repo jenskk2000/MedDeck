@@ -110,7 +110,6 @@
 "Imported %lld notes and %lld cards. They start suspended: unlock them by tag or lecture." = "Importerede %1$lld noter og %2$lld kort. De starter suspenderet: lås dem op via tag eller forelæsning.";
 "Keep" = "Behold";
 "Label (shown on answer)" = "Etiket (vises på svaret)";
-"Language" = "Sprog";
 "Lecture sync" = "Forelæsningssynk";
 "Lectures" = "Forelæsninger";
 "Leech inbox" = "Igle-indbakke";
@@ -174,7 +173,6 @@
 "Reviews alone exceed your budget today, so new cards are paused. Clearing reviews first protects what you already know." = "Gentagelserne alene overstiger dit budget i dag, så nye kort er sat på pause. At klare gentagelserne først beskytter det, du allerede kan.";
 "Reviews due" = "Gentagelser i dag";
 "Rewrite" = "Omskriv";
-"Same as macOS" = "Som macOS";
 "Save" = "Gem";
 "Search by text, tag:Name or deck:Name." = "Søg på tekst, tag:Navn eller deck:Navn.";
 "Search cards. Try: nephron  ·  tag:Cardio  ·  deck:Step1" = "Søg i kort. Prøv: nefron  ·  tag:Kardio  ·  deck:B4";
@@ -203,7 +201,6 @@
 "Tag, e.g. #AK_Step1_v12::#B&B::Cardio" = "Tag, fx AU::B2::Funktionel_anatomi_og_histologi";
 "Tags" = "Tags";
 "Tags (space separated)" = "Tags (adskilt af mellemrum)";
-"Takes effect the next time you open MedDeck." = "Træder i kraft næste gang du åbner MedDeck.";
 "Target retention in exam mode: %lld%%" = "Mål for hukommelse i eksamenstilstand: %lld%%";
 "Target retention: %lld%%" = "Mål for hukommelse: %lld%%";
 "Text: wrap what to hide in {{c1::…}}" = "Tekst: pak det, der skal skjules, ind i {{c1::…}}";

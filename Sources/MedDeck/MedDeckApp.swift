@@ -19,6 +19,7 @@ struct MedDeckApp: App {
         WindowGroup("MedDeck") {
             RootView()
                 .environmentObject(model)
+                .environment(\.locale, Locale(identifier: "da_DK"))
                 .frame(minWidth: 1000, minHeight: 660)
         }
         .commands {
@@ -38,7 +39,7 @@ struct MedDeckApp: App {
         }
 
         Settings {
-            SettingsView().environmentObject(model)
+            SettingsView().environmentObject(model).environment(\.locale, Locale(identifier: "da_DK"))
         }
     }
 }

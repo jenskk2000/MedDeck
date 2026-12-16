@@ -55,5 +55,12 @@ if let cmd = args.first, cliCommands.contains(cmd) {
     }
 }
 
+// MedDeck is Danish only: force Danish text, dates and numbers whatever the Mac's language is.
+// The argument domain has the highest priority, so this wins over system settings.
+var argDomain = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+argDomain["AppleLanguages"] = ["da"]
+argDomain["AppleLocale"] = "da_DK"
+UserDefaults.standard.setVolatileDomain(argDomain, forName: UserDefaults.argumentDomain)
+
 if let d = libraryDir { setenv("MEDDECK_LIBRARY", d.path, 1) }
 MedDeckApp.main()
