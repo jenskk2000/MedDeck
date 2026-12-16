@@ -99,6 +99,8 @@ struct NoteInspector: View {
                             Spacer()
                             Button("Save") { save() }.keyboardShortcut("s", modifiers: [.command]).buttonStyle(.borderedProminent)
                         }
+                        Divider()
+                        NoteLinksSection(noteID: noteID)
                     }
                 }.padding(16)
             }
