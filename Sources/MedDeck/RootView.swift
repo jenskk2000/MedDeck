@@ -41,6 +41,7 @@ struct RootView: View {
                 Section {
                     Label("Today", systemImage: "sun.max").tag(SidebarItem.today)
                     Label("Lectures", systemImage: "doc.richtext").tag(SidebarItem.lectures)
+                    Label("Exams", systemImage: "calendar.badge.clock").tag(SidebarItem.exams)
                     Label("Browse", systemImage: "magnifyingglass").tag(SidebarItem.browse)
                     LeechSidebarLabel().tag(SidebarItem.leeches)
                     Label("Stats", systemImage: "chart.bar.xaxis").tag(SidebarItem.stats)
@@ -65,6 +66,7 @@ struct RootView: View {
                         Button("New Image Occlusion…") { model.pickImageForOcclusion() }
                         Divider()
                         Button("Import Anki Deck…") { model.showImporter = true }
+                        Button("Missed Questions…") { model.showMissedQuestions = true }
                     } label: { Image(systemName: "plus") }
                 }
             }
@@ -79,6 +81,7 @@ struct RootView: View {
                     case .lectures: LecturesView()
                     case .leeches: LeechInboxView()
                     case .stats: StatsView()
+                    case .exams: ExamsView()
                     case .deck(let id): ScopeDetailView(scope: .decks((try? model.library.deckFamily(id)) ?? [id]),
                                                        title: model.decks.first { $0.id == id }?.name ?? "Deck")
                     case .tag(let tag): ScopeDetailView(scope: .tag(tag), title: tag)
@@ -95,9 +98,12 @@ struct RootView: View {
         .confirmationDialog("What kind of deck is this?", isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } })) {
             Button("Premade deck (AnKing etc.): import suspended") { if let u = pendingImport { model.importDeck(url: u, premade: true) } }
             Button("My own cards: ready to study") { if let u = pendingImport { model.importDeck(url: u, premade: false) } }
+            Button("New version of a deck I already have (keeps my progress)") { if let u = pendingImport { model.deckUpdate = DeckUpdateRequest(url: u) } }
         } message: {
             Text("Premade decks arrive suspended so you only study what you've been taught. Unlock cards by tag or from a lecture.")
         }
+        .sheet(item: $model.deckUpdate) { req in DeckUpdateSheet(request: req).environmentObject(model) }
+        .sheet(isPresented: $model.showMissedQuestions) { MissedQuestionsSheet().environmentObject(model) }
         .sheet(item: $model.composer) { req in CardComposer(request: req).environmentObject(model) }
         .sheet(item: $model.occlusion) { req in OcclusionEditor(request: req).environmentObject(model) }
         .overlay(alignment: .bottom) {

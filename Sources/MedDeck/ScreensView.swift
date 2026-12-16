@@ -88,7 +88,7 @@ struct LeechInboxView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Leech inbox").font(.largeTitle.bold())
-                Text("Cards you've forgotten \(Library.leechThreshold) or more times. A leech is usually a badly written card, not a lazy student: rewrite it, split it, add a mnemonic or image, or park it on purpose.")
+                Text("Cards you've forgotten \(Library.leechThreshold) or more times, or that take over 20 seconds every time. A leech is usually a badly written card, not a lazy student: rewrite it, split it, add a mnemonic or image, or park it on purpose.")
                     .foregroundStyle(.secondary)
             }
             .padding(28)
@@ -99,7 +99,11 @@ struct LeechInboxView: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(leech.preview).lineLimit(3)
-                            Text("Forgotten \(leech.lapses) times").font(.caption).foregroundStyle(.orange)
+                            if let secs = leech.slowSeconds {
+                                Text("Slow: about \(Int(secs.rounded())) seconds per review").font(.caption).foregroundStyle(.orange)
+                            } else {
+                                Text("Forgotten \(leech.lapses) times").font(.caption).foregroundStyle(.orange)
+                            }
                         }
                         Spacer()
                         Button("Rewrite") { editing = leech.noteID }

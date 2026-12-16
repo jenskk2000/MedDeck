@@ -19,6 +19,7 @@ struct TodayView: View {
                 }
 
                 if let w = workload, w.inBacklog { BacklogBanner(workload: w) }
+                ExamBanner()
 
                 HStack(alignment: .top, spacing: 16) {
                     StatTile(value: counts.review + counts.learning, label: "Reviews due", color: .green)

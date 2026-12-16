@@ -31,6 +31,9 @@ struct MedDeckApp: App {
                     .keyboardShortcut("o", modifiers: [.command])
                 Button("New Image Occlusion…") { model.pickImageForOcclusion() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                Divider()
+                Button("Missed Questions…") { model.showMissedQuestions = true }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
             }
         }
 
@@ -41,7 +44,7 @@ struct MedDeckApp: App {
 }
 
 enum SidebarItem: Hashable {
-    case today, browse, lectures, leeches, stats
+    case today, browse, lectures, leeches, stats, exams
     case deck(Int64)
     case tag(String)
 }
@@ -85,6 +88,8 @@ final class AppModel: ObservableObject {
     @Published var composer: ComposerRequest?
     @Published var occlusion: OcclusionRequest?
     @Published var openLecture: LectureTarget?
+    @Published var deckUpdate: DeckUpdateRequest?
+    @Published var showMissedQuestions = false
     @Published var revision = 0
     @Published var settings: SchedulingSettings
 
