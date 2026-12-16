@@ -13,24 +13,27 @@ struct ExamsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Exams").font(.largeTitle.bold())
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ScreenTitle(title: "Exams")
                     Text("Add your exams and link them to tags or decks. Two weeks before an exam, its cards aim for a higher retention and no interval jumps past the exam day. Afterwards everything goes back to normal.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: 640, alignment: .leading)
                 }
-                HStack {
+                .padding(.bottom, Space.s)
+                HStack(spacing: Space.s) {
                     Button {
                         editing = Exam(name: "", date: Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now)
                     } label: { Label("Add exam", systemImage: "plus") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.pill)
                     Button { semesterSetup = true } label: { Label("Set up my AU semester…", systemImage: "graduationcap") }
+                        .buttonStyle(.pillSecondary)
                 }
 
                 if exams.isEmpty {
                     ContentUnavailableView("No exams yet", systemImage: "calendar.badge.clock",
                                            description: Text("Pick your semester at Aarhus University to add its courses, or add an exam by hand."))
-                        .frame(maxWidth: .infinity).padding(.top, 30)
+                        .frame(maxWidth: .infinity).padding(.top, Space.xxl)
                 }
                 ForEach(exams) { exam in
                     ExamCard(exam: exam, readiness: readiness[exam.id],
@@ -39,9 +42,9 @@ struct ExamsView: View {
                              unlock: { confirmUnlock = exam })
                 }
             }
-            .padding(28)
-            .frame(maxWidth: 820, alignment: .leading)
+            .screenContainer()
         }
+        .background(Theme.background)
         .task(id: model.revision) { load() }
         .sheet(item: $editing) { exam in ExamEditor(exam: exam) { load() }.environmentObject(model) }
         .sheet(isPresented: $semesterSetup) { SemesterSetupSheet { load() }.environmentObject(model) }
@@ -75,18 +78,18 @@ struct ExamCard: View {
 
     var body: some View {
         let days = exam.daysLeft(from: .now)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(exam.name).font(.title2.bold())
                     Text("\(exam.date.formatted(date: .complete, time: .omitted)) · \(formatName(exam.format))")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: .trailing, spacing: Space.xxs) {
                     Text(days == 0 ? String(localized: "Today") : String(localized: "\(days) days")).font(.title2.bold().monospacedDigit())
                     if exam.isActive(at: .now) {
-                        Label("Exam mode", systemImage: "flame.fill").font(.caption.bold()).foregroundStyle(.orange)
+                        Chip(text: "Exam mode", accent: true)
                     } else {
                         Text("Exam mode from \(exam.rampStart.formatted(date: .abbreviated, time: .omitted))").font(.caption).foregroundStyle(.secondary)
                     }
@@ -96,21 +99,21 @@ struct ExamCard: View {
                 if r.totalCards == 0 {
                     Text("No cards are linked yet. Edit the exam and pick the tags or decks it covers.").foregroundStyle(.secondary)
                 } else {
-                    HStack(spacing: 22) {
+                    HStack(spacing: Space.xl) {
                         Metric(value: r.predictedRecallAll.map { "\(Int(($0 * 100).rounded()))%" } ?? "–", label: "Expected recall on the day")
                         Metric(value: "\(r.studiedCards)", label: "Studied")
                         Metric(value: "\(r.unseenCards)", label: "Not seen yet")
                         Metric(value: "\(r.suspendedCards)", label: "Still suspended")
                     }
                     if let all = r.predictedRecallAll {
-                        ProgressView(value: all).tint(all >= exam.retention - 0.05 ? .green : .orange)
+                        ProgressBar(value: all, tint: all >= exam.retention - 0.05 ? Theme.accent : Theme.warning)
                     }
                 }
             }
             Text(tip(for: exam.format)).font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button(action: study) { Label("Study for this exam", systemImage: "play.fill") }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.pill)
                     .disabled((readiness?.totalCards ?? 0) == (readiness?.suspendedCards ?? 0))
                 if (readiness?.suspendedCards ?? 0) > 0 {
                     Button(action: unlock) { Label("Unlock \(readiness?.suspendedCards ?? 0) cards", systemImage: "lock.open") }
@@ -119,8 +122,9 @@ struct ExamCard: View {
                 Button("Edit", action: edit)
             }
         }
-        .padding(18)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+        .padding(Space.xl)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.border))
     }
 
     func tip(for format: ExamFormat) -> String {
@@ -143,7 +147,7 @@ struct Metric: View {
     let value: String
     let label: LocalizedStringKey
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xxs) {
             Text(value).font(.title3.bold().monospacedDigit())
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
@@ -309,10 +313,10 @@ struct ExamBanner: View {
         // A VStack (not Group) so the .task below runs even before an exam is loaded.
         VStack(spacing: 0) {
             if let exam {
-                HStack(spacing: 14) {
+                HStack(spacing: Space.l) {
                     Image(systemName: exam.isActive(at: .now) ? "flame.fill" : "calendar").font(.title2)
-                        .foregroundStyle(exam.isActive(at: .now) ? .orange : .accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
+                        .foregroundStyle(Theme.accent)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         let days = exam.daysLeft(from: .now)
                         Text(days == 0 ? String(localized: "\(exam.name) is today") : String(localized: "\(exam.name) in \(days) days")).font(.headline)
                         if let r = readiness?.predictedRecallAll {
@@ -322,11 +326,11 @@ struct ExamBanner: View {
                         }
                     }
                     Spacer()
-                    Button("Study for exam") { model.startStudy(.exam(exam.id)) }
-                    Button("Exams") { model.selection = .exams }
+                    Button("Exams") { model.selection = .exams }.buttonStyle(.pillSecondary)
+                    Button("Study for exam") { model.startStudy(.exam(exam.id)) }.buttonStyle(.pill)
                 }
-                .padding(14)
-                .background(.orange.opacity(exam.isActive(at: .now) ? 0.12 : 0.05), in: RoundedRectangle(cornerRadius: 12))
+                .padding(Space.xl)
+                .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
         .task(id: model.revision) {
@@ -352,7 +356,7 @@ struct DeckUpdateSheet: View {
     @State private var working = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.l) {
             Text("Update \(request.url.deletingPathExtension().lastPathComponent)").font(.title2.bold())
             Text("Updates the deck's own content and adds new cards. Your personal fields, notes you edited, your tags, suspended cards and all your review history stay as they are. A snapshot is saved first.")
                 .foregroundStyle(.secondary)
@@ -370,7 +374,7 @@ struct DeckUpdateSheet: View {
                 if !s.samples.isEmpty {
                     Text("Examples of changes").font(.headline)
                     List(s.samples) { c in
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(c.field).font(.caption.bold()).foregroundStyle(.secondary)
                             Text(c.before).strikethrough().foregroundStyle(.red.opacity(0.8)).lineLimit(3)
                             Text(c.after).foregroundStyle(.green).lineLimit(3)
@@ -395,7 +399,7 @@ struct DeckUpdateSheet: View {
                 }
             }
         }
-        .padding(24)
+        .padding(Space.xl)
         .frame(width: 620, height: 560)
         .task { run(apply: false) }
     }
@@ -436,7 +440,7 @@ struct MissedQuestionsSheet: View {
     @State private var preview: MissedQuestionsResult?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Missed questions").font(.title2.bold())
             Text("Paste the ids of the questions you got wrong in a question bank. Cards tagged with those ids (as in AnKing) are unlocked and tagged #missed with today's date, so you can study them as a group.")
                 .foregroundStyle(.secondary)
@@ -466,7 +470,7 @@ struct MissedQuestionsSheet: View {
                 .disabled((preview?.cards ?? 0) == 0)
             }
         }
-        .padding(24)
+        .padding(Space.xl)
         .frame(width: 560, height: 420)
     }
 }

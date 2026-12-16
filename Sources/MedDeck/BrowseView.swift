@@ -16,12 +16,12 @@ struct BrowseView: View {
                         .textFieldStyle(.plain)
                         .onSubmit(search)
                 }
-                .padding(10)
+                .padding(Space.s)
                 Divider()
                 List(results, selection: $selected) { note in
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(firstField(note)).lineLimit(2)
-                        HStack(spacing: 6) {
+                        HStack(spacing: Space.s) {
                             Text(note.noteType).foregroundStyle(.secondary)
                             if note.suspendedCards > 0 { Label("locked", systemImage: "lock").foregroundStyle(.orange) }
                             Text(note.tags.prefix(2).joined(separator: " ")).foregroundStyle(.tertiary).lineLimit(1)
@@ -74,7 +74,7 @@ struct NoteInspector: View {
                 Divider()
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     if let note {
                         HStack {
                             Text(note.noteType.name).font(.caption).foregroundStyle(.secondary)
@@ -90,7 +90,7 @@ struct NoteInspector: View {
                                 Text(note.fieldNames[i]).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 TextEditor(text: Binding(get: { self.note?.fields[i] ?? "" }, set: { self.note?.fields[i] = $0 }))
                                     .font(.callout.monospaced()).frame(minHeight: 44).scrollContentBackground(.hidden)
-                                    .padding(5).background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                                    .padding(Space.xs).background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                             }
                         }
                         Text("Tags").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -100,7 +100,7 @@ struct NoteInspector: View {
                             Button("Save") { save() }.keyboardShortcut("s", modifiers: [.command]).buttonStyle(.borderedProminent)
                         }
                     }
-                }.padding(16)
+                }.padding(Space.l)
             }
         }
         .onAppear(perform: load)
@@ -150,7 +150,7 @@ struct CardComposer: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
                 Text("Add card").font(.title2.bold())
                 Spacer()
@@ -180,7 +180,7 @@ struct CardComposer: View {
                 Label { Text(stripHTML(request.source)) } icon: { Image(systemName: "link") }.font(.caption).foregroundStyle(.secondary)
             }
             if !warnings.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     ForEach(warnings, id: \.self) { w in
                         Label(w, systemImage: "lightbulb").font(.callout).foregroundStyle(.orange)
                     }
@@ -194,17 +194,17 @@ struct CardComposer: View {
                 Button("Add") { add() }.keyboardShortcut(.return, modifiers: [.command]).buttonStyle(.borderedProminent)
             }
         }
-        .padding(22)
+        .padding(Space.xl)
         .frame(width: 640, height: 560)
     }
 
     var nextCloze: Int { (Cloze.numbers(in: request.front).max() ?? 0) + 1 }
 
     func field(_ label: String, text: Binding<String>, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(LocalizedStringKey(label)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             TextEditor(text: text).font(.body).frame(height: height).scrollContentBackground(.hidden)
-                .padding(6).background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                .padding(Space.s).background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
         }
     }

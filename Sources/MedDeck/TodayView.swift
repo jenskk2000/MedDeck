@@ -11,82 +11,122 @@ struct TodayView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Text(LocalizedStringKey(greeting)).font(.largeTitle.bold())
+            VStack(alignment: .leading, spacing: Space.xl) {
+                HStack(alignment: .lastTextBaseline) {
+                    ScreenTitle(title: LocalizedStringKey(greeting),
+                                eyebrow: LocalizedStringKey(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))))
+                    Spacer()
+                    HStack(spacing: Space.s) {
+                        if streak > 0 { Chip(text: "\(streak)-day streak", accent: true) }
+                        if let w = workload { Chip(text: "Budget \(w.budgetMinutes) min") }
+                    }
                 }
+                .padding(.bottom, Space.s)
 
                 if let w = workload, w.inBacklog { BacklogBanner(workload: w) }
                 ExamBanner()
 
-                HStack(alignment: .top, spacing: 16) {
-                    StatTile(value: counts.review + counts.learning, label: "Reviews due", color: .green)
-                    StatTile(value: counts.new, label: "New cards", color: .blue, footnote: newFootnote)
-                    StatTile(value: streak, label: streak == 1 ? "Day streak" : "Days streak", color: .orange)
-                }
-
-                HStack(spacing: 12) {
-                    Button {
-                        model.startStudy(.all)
-                    } label: {
-                        Label(counts.totalDue == 0 ? "All caught up" : "Study now", systemImage: "play.fill")
-                            .font(.title3.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 8)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(counts.totalDue == 0)
-                    .keyboardShortcut(.return, modifiers: [])
-
-                    Button {
-                        model.startStudy(.all, minimumDay: true)
-                    } label: {
-                        Label("Minimum day", systemImage: "leaf").padding(.vertical, 8)
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Only today's reviews, no new cards. Still counts for your streak.")
-                    .disabled(counts.review + counts.learning == 0)
-                }
-                .controlSize(.large)
+                sessionCard
 
                 if let w = workload {
-                    GroupBox {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Workload budget").font(.headline)
-                                Spacer()
-                                Text("\(Int(w.reviewMinutesToday.rounded())) of \(w.budgetMinutes) min").monospacedDigit().foregroundStyle(.secondary)
-                            }
-                            ProgressView(value: min(w.reviewMinutesToday, Double(w.budgetMinutes)), total: Double(max(w.budgetMinutes, 1)))
-                                .tint(w.reviewMinutesToday > Double(w.budgetMinutes) ? .red : .accentColor)
-                            Text(budgetExplanation(w)).font(.callout).foregroundStyle(.secondary)
-                        }.padding(6)
+                    MDCard {
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            CardTitle(text: "Workload budget",
+                                      trailing: "\(Int(w.reviewMinutesToday.rounded())) of \(w.budgetMinutes) min")
+                            ProgressBar(value: min(w.reviewMinutesToday / Double(max(w.budgetMinutes, 1)), 1),
+                                        tint: w.reviewMinutesToday > Double(w.budgetMinutes) ? Theme.warning : Theme.accent)
+                            Text(budgetExplanation(w)).font(.callout).foregroundStyle(Theme.muted)
+                        }
                     }
                 }
 
                 if leechCount > 0 {
                     Button { model.selection = .leeches } label: {
-                        HStack {
-                            Image(systemName: "exclamationmark.bubble").foregroundStyle(.orange)
-                            Text("^[\(leechCount) card](inflect: true) keep slipping. Rewrite or park them in the leech inbox.")
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-                        }.padding(12).background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        MDCard(padding: Space.l) {
+                            HStack(spacing: Space.m) {
+                                Image(systemName: "tray").foregroundStyle(Theme.accent)
+                                VStack(alignment: .leading, spacing: Space.xxs) {
+                                    Text("^[\(leechCount) card](inflect: true) keep slipping").font(.system(size: 13, weight: .semibold))
+                                    Text("Rewrite or park them in the leech inbox").font(.caption).foregroundStyle(Theme.muted)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+                            }
+                        }
                     }.buttonStyle(.plain)
                 }
 
-                GroupBox {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Your year").font(.headline)
+                MDCard {
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        CardTitle(text: "Your year")
                         HeatmapView(activity: activity)
-                    }.padding(6)
+                    }
                 }
             }
-            .padding(32)
-            .frame(maxWidth: 860, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .foregroundStyle(Theme.text)
+            .screenContainer()
         }
+        .background(Theme.background)
         .task(id: model.revision) { load() }
+    }
+
+    /// The one next action, as in the YC apps: a single "today's session" card.
+    var sessionCard: some View {
+        let reviews = counts.review + counts.learning
+        let secs = workload?.secondsPerCard ?? 10
+        let reviewMin = Int((Double(reviews) * secs / 60).rounded())
+        let newMin = Int((Double(counts.new) * secs * 2 / 60).rounded())
+        return MDCard(highlighted: counts.totalDue > 0) {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Today's session").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
+                    Text(counts.totalDue == 0 ? "All caught up" : sessionHeadline(reviews: reviews))
+                        .font(.system(size: 30, weight: .bold)).tracking(-0.5)
+                        .padding(.bottom, Space.xs)
+                    Text(counts.totalDue == 0
+                         ? String(localized: "Nothing is due. New cards unlock as your lectures are taught.")
+                         : String(localized: "About \(max(reviewMin + newMin, 1)) minutes.") + (newFootnote.map { " \($0)." } ?? ""))
+                        .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                }
+                if counts.totalDue > 0 {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        GeometryReader { geo in
+                            let total = max(Double(reviews + counts.new), 1)
+                            HStack(spacing: Space.xs) {
+                                if reviews > 0 {
+                                    Capsule().fill(Theme.accent).frame(width: max(Space.s, (geo.size.width - Space.xs) * Double(reviews) / total))
+                                }
+                                if counts.new > 0 { Capsule().fill(Theme.accent.opacity(0.35)) }
+                            }
+                        }
+                        .frame(height: Space.s)
+                        HStack(spacing: Space.l) {
+                            Text("**\(reviews)** reviews · \(reviewMin) min")
+                            Text("**\(counts.new)** new · \(newMin) min")
+                        }
+                        .font(.caption).foregroundStyle(Theme.muted)
+                    }
+                }
+                HStack(spacing: Space.s) {
+                    Button { model.startStudy(.all) } label: { Text("Start studying") }
+                        .buttonStyle(.pill)
+                        .disabled(counts.totalDue == 0)
+                        .keyboardShortcut(.return, modifiers: [])
+                    Button { model.startStudy(.all, minimumDay: true) } label: { Text("Minimum day") }
+                        .buttonStyle(.pillSecondary)
+                        .help("Only today's reviews, no new cards. Still counts for your streak.")
+                        .disabled(reviews == 0)
+                    Spacer()
+                    if counts.totalDue > 0 { Text("Press Return to start").font(.caption).foregroundStyle(Theme.muted) }
+                }
+            }
+        }
+    }
+
+    func sessionHeadline(reviews: Int) -> LocalizedStringKey {
+        if reviews == 0 { return "^[\(counts.new) new card](inflect: true)" }
+        if counts.new == 0 { return "^[\(reviews) review](inflect: true)" }
+        return "^[\(reviews) review](inflect: true) and ^[\(counts.new) new card](inflect: true)"
     }
 
     var greeting: String {
@@ -96,8 +136,8 @@ struct TodayView: View {
 
     var newFootnote: String? {
         guard let w = workload else { return nil }
-        if w.inBacklog { return "Paused while you catch up" }
-        if w.newCardsFittingBudget < model.settings.newCardsPerDay { return "Capped by your time budget" }
+        if w.inBacklog { return String(localized: "Paused while you catch up") }
+        if w.newCardsFittingBudget < model.settings.newCardsPerDay { return String(localized: "Capped by your time budget") }
         return nil
     }
 
@@ -122,36 +162,49 @@ struct TodayView: View {
 struct BacklogBanner: View {
     let workload: Workload
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "lifepreserver").font(.title2).foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .top, spacing: Space.m) {
+            Image(systemName: "lifepreserver").font(.title2).foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text("Backlog mode is on").font(.headline)
                 Text("You have \(workload.overdue) overdue reviews. New cards are paused, and overdue cards you're most likely to still remember come first, so each minute clears the most. At about \(Int(Double(workload.budgetMinutes) * 1.5)) minutes a day you'll be clear in ^[\(workload.backlogDaysToClear) day](inflect: true).")
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(14)
+        .padding(Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
     }
 }
 
 struct StatTile: View {
     let value: Int
     let label: String
-    let color: Color
+    var color: Color = Theme.text
     var footnote: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(value)").font(.system(size: 40, weight: .bold, design: .rounded)).foregroundStyle(color).monospacedDigit()
-            Text(LocalizedStringKey(label)).font(.subheadline).foregroundStyle(.secondary)
-            if let footnote { Text(LocalizedStringKey(footnote)).font(.caption).foregroundStyle(.tertiary) }
+        MDCard(padding: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("\(value)").font(.system(size: 30, weight: .bold)).tracking(-0.5).foregroundStyle(color).monospacedDigit()
+                Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Theme.muted)
+                if let footnote { Text(LocalizedStringKey(footnote)).font(.caption2).foregroundStyle(Theme.muted) }
+            }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.quaternary))
+    }
+}
+
+/// Thin rounded progress bar in the theme's accent.
+struct ProgressBar: View {
+    let value: Double
+    var tint: Color = Theme.accent
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.track)
+                Capsule().fill(tint).frame(width: max(0, min(1, value)) * geo.size.width)
+            }
+        }
+        .frame(height: 6)
     }
 }
 
@@ -169,7 +222,7 @@ struct HeatmapView: View {
         let start = cal.date(byAdding: .day, value: -(weeks - 1) * 7 - weekday, to: today)!
         let maxCount = max(counts.values.max() ?? 1, 1)
 
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .top, spacing: 3) {
                 ForEach(0..<weeks, id: \.self) { w in
                     VStack(spacing: 3) {
@@ -208,12 +261,6 @@ struct HeatmapView: View {
     }
 
     func level(_ i: Int) -> Color {
-        switch i {
-        case 0: return Color.secondary.opacity(0.15)
-        case 1: return Color.green.opacity(0.35)
-        case 2: return Color.green.opacity(0.55)
-        case 3: return Color.green.opacity(0.75)
-        default: return Color.green
-        }
+        Theme.heat[max(0, min(i, Theme.heat.count - 1))]
     }
 }

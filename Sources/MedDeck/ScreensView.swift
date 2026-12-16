@@ -15,21 +15,21 @@ struct ScopeDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(isTag ? "Tag" : "Deck").font(.subheadline).foregroundStyle(.secondary)
-                    Text(title.components(separatedBy: "::").last ?? title).font(.largeTitle.bold())
-                    if title.contains("::") { Text(title).font(.caption).foregroundStyle(.tertiary).textSelection(.enabled) }
+            VStack(alignment: .leading, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    ScreenTitle(title: LocalizedStringKey(title.components(separatedBy: "::").last ?? title), eyebrow: isTag ? "Tag" : "Deck")
+                    if title.contains("::") { Text(title).font(.caption).foregroundStyle(Theme.muted).textSelection(.enabled) }
                 }
-                HStack(spacing: 16) {
-                    StatTile(value: counts.review + counts.learning, label: "Due", color: .green)
-                    StatTile(value: counts.new, label: "New today", color: .blue)
-                    StatTile(value: counts.total, label: "Active cards", color: .primary)
-                    StatTile(value: suspended, label: "Locked (suspended)", color: .secondary)
+                .padding(.bottom, Space.s)
+                HStack(spacing: Space.l) {
+                    StatTile(value: counts.review + counts.learning, label: "Due", color: Theme.accent)
+                    StatTile(value: counts.new, label: "New today")
+                    StatTile(value: counts.total, label: "Active cards")
+                    StatTile(value: suspended, label: "Locked (suspended)", color: Theme.muted)
                 }
                 HStack {
-                    Button { model.startStudy(scope) } label: { Label("Study", systemImage: "play.fill").padding(.horizontal, 20) }
-                        .buttonStyle(.borderedProminent).disabled(counts.totalDue == 0)
+                    Button { model.startStudy(scope) } label: { Label("Study", systemImage: "play.fill").padding(.horizontal, Space.xl) }
+                        .buttonStyle(.pill).disabled(counts.totalDue == 0)
                     if suspended > 0 {
                         Button { confirmUnlock = true } label: { Label("Unlock \(suspended) cards", systemImage: "lock.open") }
                             .help("Unsuspend these cards so they enter your new-card queue (lecture sync).")
@@ -39,7 +39,7 @@ struct ScopeDetailView: View {
 
                 if let m = mastery {
                     GroupBox("Mastery") {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Space.s) {
                             if let r = m.averageRecall {
                                 HStack {
                                     Text("Estimated recall right now")
@@ -49,13 +49,11 @@ struct ScopeDetailView: View {
                                 ProgressView(value: r)
                             }
                             Text("\(m.studied) cards studied · \(m.new) not started yet").foregroundStyle(.secondary)
-                        }.padding(6)
+                        }
                     }
                 }
             }
-            .padding(32)
-            .frame(maxWidth: 860, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .screenContainer()
         }
         .task(id: "\(model.revision)\(title)") { load() }
         .confirmationDialog("Unlock \(suspended) cards?", isPresented: $confirmUnlock) {
@@ -86,23 +84,24 @@ struct LeechInboxView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Leech inbox").font(.largeTitle.bold())
+            VStack(alignment: .leading, spacing: Space.s) {
+                ScreenTitle(title: "Leech inbox")
                 Text("Cards you've forgotten \(Library.leechThreshold) or more times, or that take over 20 seconds every time. A leech is usually a badly written card, not a lazy student: rewrite it, split it, add a mnemonic or image, or park it on purpose.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: 640, alignment: .leading)
             }
-            .padding(28)
+            .padding(.horizontal, Space.xxl).padding(.top, Space.xxl).padding(.bottom, Space.l)
             if leeches.isEmpty {
                 ContentUnavailableView("No leeches", systemImage: "checkmark.circle", description: Text("Every card is behaving."))
             } else {
                 List(leeches) { leech in
                     HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(leech.preview).lineLimit(3)
                             if let secs = leech.slowSeconds {
-                                Text("Slow: about \(Int(secs.rounded())) seconds per review").font(.caption).foregroundStyle(.orange)
+                                Text("Slow: about \(Int(secs.rounded())) seconds per review").font(.caption).foregroundStyle(Theme.warning)
                             } else {
-                                Text("Forgotten \(leech.lapses) times").font(.caption).foregroundStyle(.orange)
+                                Text("Forgotten \(leech.lapses) times").font(.caption).foregroundStyle(Theme.warning)
                             }
                         }
                         Spacer()
@@ -111,7 +110,7 @@ struct LeechInboxView: View {
                             .help("I understand it now")
                         Button("Suspend") { try? model.library.setSuspended(cardID: leech.id, true); load() }
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, Space.s)
                 }
             }
         }
@@ -136,17 +135,17 @@ struct StatsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text("Stats").font(.largeTitle.bold())
+            VStack(alignment: .leading, spacing: Space.xl) {
+                ScreenTitle(title: "Stats").padding(.bottom, Space.s)
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack { Text("Review heatmap").font(.headline); Spacer(); Text("\(streak)-day streak").foregroundStyle(.orange) }
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        CardTitle(text: "Review heatmap", trailing: "\(streak)-day streak")
                         HeatmapView(activity: activity)
-                    }.padding(6)
+                    }
                 }
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("True retention").font(.headline)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Text("True retention").font(.system(size: 15, weight: .bold))
                         Text("Share of mature reviews you passed. Your target is \(Int(model.settings.desiredRetention * 100))%.")
                             .font(.callout).foregroundStyle(.secondary)
                         Grid(alignment: .leading, horizontalSpacing: 30, verticalSpacing: 6) {
@@ -161,12 +160,12 @@ struct StatsView: View {
                                 }
                             }
                         }.monospacedDigit()
-                    }.padding(6)
+                    }
                 }
                 if !topTags.isEmpty {
                     GroupBox {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Mastery by top-level tag").font(.headline)
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            Text("Mastery by top-level tag").font(.system(size: 15, weight: .bold))
                             ForEach(topTags, id: \.0) { tag, recall, studied, new in
                                 HStack {
                                     Text(tag).lineLimit(1)
@@ -175,13 +174,11 @@ struct StatsView: View {
                                     Text(recall.map { "\(Int($0 * 100))%" } ?? "–").frame(width: 46, alignment: .trailing).foregroundStyle(color(recall))
                                 }
                             }
-                        }.padding(6)
+                        }
                     }
                 }
             }
-            .padding(32)
-            .frame(maxWidth: 860, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .screenContainer()
         }
         .task(id: model.revision) { load() }
     }
