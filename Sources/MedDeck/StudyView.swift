@@ -78,7 +78,7 @@ struct StudyView: View {
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Theme.muted)
-        .padding(.horizontal, Space.l).padding(.vertical, Space.s)
+        .padding(.horizontal, Space.inset).padding(.vertical, Space.group)
     }
 
     @ViewBuilder var answerBar: some View {
@@ -95,12 +95,12 @@ struct StudyView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, Space.l)
+        .padding(.vertical, Space.inset)
         .background(Theme.background)
         .overlay(alignment: .top) {
             if hardNudgeShown {
                 Text("Tip: Hard means you remembered with effort. If you forgot, press Again; FSRS learns faster from honest Agains.")
-                    .font(.callout).padding(Space.s).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .font(.callout).padding(.horizontal, Space.group).padding(.vertical, Space.stack).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                     .offset(y: -54)
                     .onTapGesture { hardNudgeShown = false }
             }
@@ -196,11 +196,13 @@ struct DoneView: View {
     let reviewed: Int
     let close: () -> Void
     var body: some View {
-        VStack(spacing: Space.l) {
+        VStack(spacing: Space.cards) {
             Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(Theme.accent)
-            Text("Done for now").font(.system(size: 36, weight: .bold)).tracking(-0.6)
-            Text(reviewed > 0 ? "You answered ^[\(reviewed) card](inflect: true) this session." : "Nothing is due here right now.")
-                .foregroundStyle(Theme.muted)
+            VStack(spacing: Space.stack) {
+                Text("Done for now").font(.system(size: 34, weight: .bold)).tracking(-0.6)
+                Text(reviewed > 0 ? "You answered ^[\(reviewed) card](inflect: true) this session." : "Nothing is due here right now.")
+                    .foregroundStyle(Theme.muted)
+            }
             Button("Back to Today", action: close).buttonStyle(.pill).keyboardShortcut(.return, modifiers: [])
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -263,12 +265,12 @@ struct NoteEditorSheet: View {
     @State private var tagText = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        VStack(alignment: .leading, spacing: Space.inset) {
             Text("Edit note").font(.title2.bold())
             if let note {
                 Text(note.noteType.name).font(.caption).foregroundStyle(.secondary)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: Space.block) {
                         ForEach(note.fieldNames.indices, id: \.self) { i in
                             if note.noteType.kind != .imageOcclusion || note.fieldNames[i] != "Masks" {
                                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -295,7 +297,7 @@ struct NoteEditorSheet: View {
                 Button("Save") { save() }.keyboardShortcut("s", modifiers: [.command]).buttonStyle(.borderedProminent)
             }
         }
-        .padding(Space.xl)
+        .padding(Space.cards)
         .frame(width: 620, height: 520)
         .onAppear {
             note = try? model.library.noteContent(noteID: noteID)

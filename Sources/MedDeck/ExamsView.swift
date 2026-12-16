@@ -13,15 +13,14 @@ struct ExamsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.cards) {
+                VStack(alignment: .leading, spacing: Space.stack) {
                     ScreenTitle(title: "Exams")
                     Text("Add your exams and link them to tags or decks. Two weeks before an exam, its cards aim for a higher retention and no interval jumps past the exam day. Afterwards everything goes back to normal.")
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: 640, alignment: .leading)
                 }
-                .padding(.bottom, Space.s)
-                HStack(spacing: Space.s) {
+                HStack(spacing: Space.group) {
                     Button {
                         editing = Exam(name: "", date: Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now)
                     } label: { Label("Add exam", systemImage: "plus") }
@@ -33,7 +32,7 @@ struct ExamsView: View {
                 if exams.isEmpty {
                     ContentUnavailableView("No exams yet", systemImage: "calendar.badge.clock",
                                            description: Text("Pick your semester at Aarhus University to add its courses, or add an exam by hand."))
-                        .frame(maxWidth: .infinity).padding(.top, Space.xxl)
+                        .frame(maxWidth: .infinity).padding(.top, Space.section)
                 }
                 ForEach(exams) { exam in
                     ExamCard(exam: exam, readiness: readiness[exam.id],
@@ -78,15 +77,15 @@ struct ExamCard: View {
 
     var body: some View {
         let days = exam.daysLeft(from: .now)
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: Space.xs) {
+        VStack(alignment: .leading, spacing: Space.block) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.block) {
+                VStack(alignment: .leading, spacing: Space.pair) {
                     Text(exam.name).font(.title2.bold())
                     Text("\(exam.date.formatted(Date.FormatStyle(date: .complete, time: .omitted).locale(Locale(identifier: "da_DK")))) · \(formatName(exam.format))")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: Space.xxs) {
+                VStack(alignment: .trailing, spacing: Space.pair) {
                     Text(days == 0 ? String(localized: "Today") : String(localized: "\(days) days")).font(.title2.bold().monospacedDigit())
                     if exam.isActive(at: .now) {
                         Chip(text: "Exam mode", accent: true)
@@ -99,7 +98,7 @@ struct ExamCard: View {
                 if r.totalCards == 0 {
                     Text("No cards are linked yet. Edit the exam and pick the tags or decks it covers.").foregroundStyle(.secondary)
                 } else {
-                    HStack(spacing: Space.xl) {
+                    HStack(alignment: .top, spacing: Space.cards) {
                         Metric(value: r.predictedRecallAll.map { "\(Int(($0 * 100).rounded()))%" } ?? "–", label: "Expected recall on the day")
                         Metric(value: "\(r.studiedCards)", label: "Studied")
                         Metric(value: "\(r.unseenCards)", label: "Not seen yet")
@@ -111,18 +110,19 @@ struct ExamCard: View {
                 }
             }
             Text(tip(for: exam.format)).font(.callout).foregroundStyle(.secondary)
-            HStack {
+            HStack(spacing: Space.group) {
                 Button(action: study) { Label("Study for this exam", systemImage: "play.fill") }
                     .buttonStyle(.pill)
                     .disabled((readiness?.totalCards ?? 0) == (readiness?.suspendedCards ?? 0))
                 if (readiness?.suspendedCards ?? 0) > 0 {
                     Button(action: unlock) { Label("Unlock \(readiness?.suspendedCards ?? 0) cards", systemImage: "lock.open") }
+                        .buttonStyle(.pillSecondary)
                 }
                 Spacer()
                 Button("Edit", action: edit)
             }
         }
-        .padding(Space.xl)
+        .padding(Space.inset)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.border))
     }
@@ -147,7 +147,7 @@ struct Metric: View {
     let value: String
     let label: LocalizedStringKey
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xxs) {
+        VStack(alignment: .leading, spacing: Space.pair) {
             Text(value).font(.title3.bold().monospacedDigit())
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
@@ -204,7 +204,7 @@ struct ExamEditor: View {
                 Stepper("Exam mode starts \(exam.rampDays) days before", value: $exam.rampDays, in: 3...42)
             }
             .formStyle(.grouped)
-            HStack {
+            HStack(spacing: Space.group) {
                 if exam.id != 0 {
                     Button("Delete exam", role: .destructive) {
                         try? model.library.deleteExam(id: exam.id)
@@ -266,7 +266,7 @@ struct SemesterSetupSheet: View {
                 Toggle("Also create a deck for each course", isOn: $createDecks)
             }
             .formStyle(.grouped)
-            HStack {
+            HStack(spacing: Space.group) {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Add \(current.courses.count) exams") { save() }.keyboardShortcut(.defaultAction)
@@ -313,10 +313,10 @@ struct ExamBanner: View {
         // A VStack (not Group) so the .task below runs even before an exam is loaded.
         VStack(spacing: 0) {
             if let exam {
-                HStack(spacing: Space.l) {
+                HStack(spacing: Space.group) {
                     Image(systemName: exam.isActive(at: .now) ? "flame.fill" : "calendar").font(.title2)
                         .foregroundStyle(Theme.accent)
-                    VStack(alignment: .leading, spacing: Space.xxs) {
+                    VStack(alignment: .leading, spacing: Space.pair) {
                         let days = exam.daysLeft(from: .now)
                         Text(days == 0 ? String(localized: "\(exam.name) is today") : String(localized: "\(exam.name) in \(days) days")).font(.headline)
                         if let r = readiness?.predictedRecallAll {
@@ -329,7 +329,7 @@ struct ExamBanner: View {
                     Button("Exams") { model.selection = .exams }.buttonStyle(.pillSecondary)
                     Button("Study for exam") { model.startStudy(.exam(exam.id)) }.buttonStyle(.pill)
                 }
-                .padding(Space.xl)
+                .padding(Space.inset)
                 .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
             }
         }
@@ -387,7 +387,7 @@ struct DeckUpdateSheet: View {
                 HStack { ProgressView().controlSize(.small); Text(status) }
             }
             Spacer(minLength: 0)
-            HStack {
+            HStack(spacing: Space.group) {
                 if working, summary != nil { ProgressView().controlSize(.small); Text(status).foregroundStyle(.secondary) }
                 Spacer()
                 Button(summary?.applied == true ? String(localized: "Done") : String(localized: "Cancel")) { dismiss() }
@@ -455,7 +455,7 @@ struct MissedQuestionsSheet: View {
                     Text("No cards for: \(p.unmatchedIDs.prefix(20).joined(separator: ", "))").font(.callout).foregroundStyle(.secondary)
                 }
             }
-            HStack {
+            HStack(spacing: Space.group) {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Unlock and tag") {
