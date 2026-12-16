@@ -47,14 +47,16 @@ struct LecturesView: View {
         HSplitView {
             VStack(spacing: 0) {
                 List(lectures, selection: $selected) { l in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.pair) {
                         Text(l.title).lineLimit(2)
                         if !l.tag.isEmpty { Text(l.tag).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                     }.tag(l.id)
                 }
                 Divider()
                 Button { model.showLectureImporter = true } label: { Label("Add lecture PDF", systemImage: "plus") }
-                    .buttonStyle(.borderless).padding(10)
+                    .buttonStyle(.borderless)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.group).padding(.vertical, Space.s + Space.xxs)
             }
             .frame(minWidth: 200, idealWidth: 240, maxWidth: 320)
 
@@ -174,7 +176,7 @@ struct LectureReader: View {
     }
 
     var toolbar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             Text(lecture.title).font(.headline).lineLimit(1)
             Text("Slide \(controller.pageIndex + 1) of \(document?.pageCount ?? 0)").foregroundStyle(.secondary).monospacedDigit()
             Spacer()
@@ -191,21 +193,23 @@ struct LectureReader: View {
             .help("Turn this slide into cards. Each card links back here.")
             Toggle(isOn: $showNotes) { Image(systemName: "sidebar.right") }.toggleStyle(.button).help("Slide notes")
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, Space.ml).padding(.vertical, Space.group)
     }
 
     var notesPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.group) {
             Text("Notes for slide \(controller.pageIndex + 1)").font(.headline)
             TextEditor(text: $noteText)
-                .font(.body).scrollContentBackground(.hidden).padding(6)
+                .font(.body).scrollContentBackground(.hidden).padding(Space.s)
                 .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary))
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
+            Divider().padding(.vertical, Space.xs)
+            VStack(alignment: .leading, spacing: Space.stack) {
+                VStack(alignment: .leading, spacing: Space.pair) {
                 Text("Lecture sync").font(.headline)
                 Text("Link this lecture to a tag from your premade deck to unlock the cards you were just taught.")
                     .font(.caption).foregroundStyle(.secondary)
+                }
                 TextField("Tag, e.g. #AK_Step1_v12::#B&B::Cardio", text: $lecture.tag)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(saveTag)
@@ -217,7 +221,7 @@ struct LectureReader: View {
                 }
             }
         }
-        .padding(14)
+        .padding(Space.ml)
     }
 
     var lectureTags: [String] {

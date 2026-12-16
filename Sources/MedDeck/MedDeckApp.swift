@@ -5,6 +5,12 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        // `-MDAppearance light|dark` forces a theme (screenshots, design review); default follows the system.
+        switch UserDefaults.standard.string(forKey: "MDAppearance") {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
         NSApp.activate(ignoringOtherApps: true)
     }
 
