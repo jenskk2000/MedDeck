@@ -24,7 +24,7 @@ struct OcclusionEditor: View {
                 Spacer()
                 Text("Drag to cover each structure. Every box becomes one card.").foregroundStyle(.secondary)
             }
-            .padding(16)
+            .padding(Space.l)
             HSplitView {
                 canvas.frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
                 sidePanel.frame(minWidth: 240, idealWidth: 270, maxWidth: 320)
@@ -38,7 +38,7 @@ struct OcclusionEditor: View {
                     .buttonStyle(.borderedProminent).disabled(masks.isEmpty)
                     .keyboardShortcut(.return, modifiers: [.command])
             }
-            .padding(14)
+            .padding(Space.l)
         }
         .frame(width: 1000, height: 700)
         .onAppear {
@@ -62,7 +62,7 @@ struct OcclusionEditor: View {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(selectedMask == m.id ? Color.orange.opacity(0.85) : Color(white: 0.78).opacity(0.95))
                         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selectedMask == m.id ? Color.orange : Color.gray, lineWidth: 1.5))
-                        .overlay(Text(m.label.isEmpty ? "\(m.group + 1)" : m.label).font(.caption.bold()).foregroundStyle(.black.opacity(0.7)).padding(2))
+                        .overlay(Text(m.label.isEmpty ? "\(m.group + 1)" : m.label).font(.caption.bold()).foregroundStyle(.black.opacity(0.7)).padding(Space.xxs))
                         .frame(width: r.width, height: r.height)
                         .offset(x: r.minX, y: r.minY)
                         .onTapGesture { selectedMask = m.id }
