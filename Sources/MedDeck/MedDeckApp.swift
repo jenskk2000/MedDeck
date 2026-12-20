@@ -41,6 +41,11 @@ struct MedDeckApp: App {
                 Divider()
                 Button("Missed Questions…") { model.showMissedQuestions = true }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Divider()
+                Button("Links Map") { model.studyScope = nil; model.selection = .linksMap }
+                    .keyboardShortcut("g", modifiers: [.command])
+                Button("Export as Markdown…") { model.exportMarkdown() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
             }
         }
 
@@ -51,7 +56,7 @@ struct MedDeckApp: App {
 }
 
 enum SidebarItem: Hashable {
-    case today, browse, lectures, leeches, stats, exams
+    case today, browse, lectures, leeches, stats, exams, linksMap
     case deck(Int64)
     case tag(String)
 }
@@ -97,6 +102,8 @@ final class AppModel: ObservableObject {
     @Published var openLecture: LectureTarget?
     @Published var deckUpdate: DeckUpdateRequest?
     @Published var showMissedQuestions = false
+    /// A note to centre the links map on when it opens.
+    @Published var graphFocus: Int64?
     @Published var revision = 0
     @Published var settings: SchedulingSettings
 

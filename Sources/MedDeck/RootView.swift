@@ -43,6 +43,7 @@ struct RootView: View {
                     Label("Lectures", systemImage: "doc.richtext").tag(SidebarItem.lectures)
                     Label("Exams", systemImage: "calendar.badge.clock").tag(SidebarItem.exams)
                     Label("Browse", systemImage: "magnifyingglass").tag(SidebarItem.browse)
+                    Label("Links map", systemImage: "point.3.connected.trianglepath.dotted").tag(SidebarItem.linksMap)
                     LeechSidebarLabel().tag(SidebarItem.leeches)
                     Label("Stats", systemImage: "chart.bar.xaxis").tag(SidebarItem.stats)
                 }
@@ -82,6 +83,7 @@ struct RootView: View {
                     case .leeches: LeechInboxView()
                     case .stats: StatsView()
                     case .exams: ExamsView()
+                    case .linksMap: LinksMapView()
                     case .deck(let id): ScopeDetailView(scope: .decks((try? model.library.deckFamily(id)) ?? [id]),
                                                        title: model.decks.first { $0.id == id }?.name ?? "Deck")
                     case .tag(let tag): ScopeDetailView(scope: .tag(tag), title: tag)
