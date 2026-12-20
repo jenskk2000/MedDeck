@@ -72,6 +72,11 @@ studievaner til standard i stedet for noget, du selv skal sætte op.
 - **Lav et kort fra en markering**: cloze, spørgsmål/svar eller **billedokklusion af hele slidet**.
 - Hvert kort lavet fra et slide linker tilbage til det, så du kan hoppe til kilden fra svarsiden.
 
+### Linkkort og åbne filer (idéer fra Obsidian)
+- **Linkkort** (⌘G): hvert kort er en prik, forbundet med sine tags, den forelæsning det kom fra, og de kort, du har linket det til. Prikkerne er farvet efter, hvor godt du kan kortet lige nu (rød = svag, grøn = stærk), så svage klynger springer i øjnene. Klik på et tag eller en forelæsning for at se kortene, svageste først, og læse dem. Klik på et kort for at se dets links. Vælg et dæk eller tag, gruppér efter bredere tag-niveauer, træk, knib eller scroll for at zoome.
+- **Links og tilbagelinks**: link relaterede kort (fx et lægemiddel til den fysiologi, det virker på). Hvert kort viser sine links, de kort der linker til det, og andre kort fra samme slide, plus en knap der åbner forelæsningens PDF på det slide.
+- **Dine kort som almindelige filer** (⇧⌘E): eksportér kort og forelæsninger som Markdown med YAML-front matter (dæk, tags, beherskelse, kilde-slide). Mappen kan åbnes som en Obsidian-vault, hvor tags, `[[links]]` og slide-noter også virker.
+
 ### Billedokklusion
 - Træk bokse hen over et billede eller slide; hver boks bliver sit eget kort ("skjul alle, gæt én").
 - Giv boksene en etiket, så svarsiden navngiver strukturen.
@@ -116,6 +121,8 @@ Dæk gemt af nyere Anki-versioner er komprimeret med zstd. Hvis en import beder 
 | `⌘I` | Importér Anki-dæk |
 | `⌘O` | Åbn forelæsnings-PDF |
 | `⇧⌘O` | Ny billedokklusion |
+| `⌘G` | Linkkort |
+| `⇧⌘E` | Eksportér som Markdown |
 | `⇧⌘M` | Missede spørgsmål |
 
 ## Til AI-agenter
@@ -160,6 +167,10 @@ Eller i en JSON-konfiguration:
 | `missed_questions` | Lås op og tag kort for missede spørgsmåls-id'er (prøvekørsel som standard) |
 | `update_apkg` | Sikker opdatering af et delt dæk; returnerer ændringerne (prøvekørsel som standard) |
 | `import_apkg` | Importér en `.apkg` fra en sti |
+| `link_notes` | Link to relaterede noter (eller fjern linket) |
+| `note_links` | En notes links, tilbagelinks, kilde-slide og kort fra samme slide |
+| `links_map` | Linkkortet som data: noter, tag- og forelæsningsknuder med beherskelse, og kanter |
+| `export_markdown` | Eksportér noter og forelæsninger som Markdown-filer til en mappe |
 
 Værktøjernes beskrivelser er på engelsk, da det er dem, agenterne læser.
 
